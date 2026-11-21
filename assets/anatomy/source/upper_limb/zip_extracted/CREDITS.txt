@@ -1,0 +1,1 @@
+"Open3DModel - Upper limb" (https://anatomytool.org/content/open3dmodel-upper-limb-english-labels) by Open3D project, Jan Kooloos, RadboudUMC, Eungyeol Lee, LUMC et al, license: CC BY-SA. Source files: https://anatomytool.org/open3dmodel-create. Based on BodyParts and Z-Anatomy.

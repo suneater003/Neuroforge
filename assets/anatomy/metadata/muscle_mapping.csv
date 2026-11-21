@@ -1,0 +1,37 @@
+Channel,Anatomical structure name,Source mesh/node name,Compartment,Identification status,Notes
+CH1 - FLEXOR,Flexor carpi radialis,Flexor carpi radialis.r,Anterior Superficial,CONFIRMED,Node 169 / Mesh 155 (Flexor_carpi_radialis.r) - Primary wrist flexor and radial abductor
+CH1 - FLEXOR,Flexor carpi radialis,Flexor carpi radialis tendon sheath,Anterior Superficial,CONFIRMED,Node 333 / Mesh 311 (Flexor_carpi_radialis_tendon_sheeth) - Carpal tunnel synovial sheath
+CH1 - FLEXOR,Flexor carpi ulnaris,Humeral head of flexor carpi ulnaris.r,Anterior Superficial,CONFIRMED,Node 175 / Mesh 161 (Humeral_head_of_flexor_carpi_ulnaris.r) - Medial epicondyle origin
+CH1 - FLEXOR,Flexor carpi ulnaris,Ulnar head of flexor carpi ulnaris.r,Anterior Superficial,CONFIRMED,Node 181 / Mesh 167 (mesh.015) - Olecranon and posterior ulna origin
+CH1 - FLEXOR,Flexor carpi ulnaris,Common tendon of flexor carpi ulnaris.r,Anterior Superficial,CONFIRMED,Node 161 / Mesh 147 (Common_tendon_of_flexor_carpi_ulnaris.r) - Distal pisiform/hamate tendon
+CH1 - FLEXOR,Palmaris longus,Palmaris longus muscle.r,Anterior Superficial,CONFIRMED,Node 177 / Mesh 163 (Palmaris_longus_muscle.r) - Slender fusiform muscle tightening palmar aponeurosis
+CH1 - FLEXOR,Flexor digitorum superficialis,Flexor digitorum superficialis humero-ulnar head.r,Anterior Intermediate,CONFIRMED,Node 171 / Mesh 157 (Flexor_digitorum_superficialis_humeral_head.r) - Medial epicondyle / coronoid process origin
+CH1 - FLEXOR,Flexor digitorum superficialis,Flexor digitorum superficialis radial head.r,Anterior Intermediate,CONFIRMED,Node 172 / Mesh 158 (Flexor_digitorum_superficialis_ulnar_head.r) - Anterior oblique line of radius origin
+CH1 - FLEXOR,Flexor digitorum profundus,Flexor digitorum profundus.r,Anterior Deep,CONFIRMED,Node 170 / Mesh 156 (Flexor_digitorum_profundus.r) - Deep flexor of distal phalanges (digits 2-5)
+CH1 - FLEXOR,Flexor pollicis longus,Flexor pollicis longus.r,Anterior Deep,CONFIRMED,Node 173 / Mesh 159 (Flexor_pollicis_longus.r) - Primary flexor of distal thumb phalanx
+CH1 - FLEXOR,Flexor pollicis longus,Flexor pollicis longus tendon sheath,Anterior Deep,CONFIRMED,Node 334 / Mesh 312 (Flexor_pollicis_longus_tendon_sheeth) - Carpal tunnel radial bursa
+CH2 - EXTENSOR,Extensor carpi radialis longus,Extensor carpi radialis longus.r,Posterior Superficial (Radial),CONFIRMED,Node 163 / Mesh 149 (Extensor_carpi_radialis_longus.r) - Lateral supracondylar ridge origin; wrist extensor
+CH2 - EXTENSOR,Extensor carpi radialis longus,Extensor carpi radialis longus tendon sheath,Posterior Superficial (Radial),CONFIRMED,Node 327 / Mesh 305 (Extensor_carpi_radialis_longus_tendon_sheath) - 2nd dorsal wrist compartment
+CH2 - EXTENSOR,Extensor carpi radialis brevis,Extensor carpi radialis brevis.r,Posterior Superficial (Radial),CONFIRMED,Node 162 / Mesh 148 (Extensor_carpi_radialis_brevis.r) - Common extensor tendon origin; base of 3rd metacarpal
+CH2 - EXTENSOR,Extensor carpi radialis brevis,Extensor carpi radialis brevis tendon sheath,Posterior Superficial (Radial),CONFIRMED,Node 326 / Mesh 304 (Extensor_carpi_radialis_brevis_tendon_sheath) - 2nd dorsal wrist compartment
+CH2 - EXTENSOR,Extensor digitorum,Extensor digitorum.r,Posterior Superficial,CONFIRMED,Node 165 / Mesh 151 (Extensor_digitorum.r) - Primary extensor of medial four digits
+CH2 - EXTENSOR,Extensor digitorum,Intertendinous connections of extensor digitorum,Posterior Superficial,CONFIRMED,Node 273 / Mesh 253 (Intertendinous_connections_of_extensor_digitorum) - Dorsal hand bands coordinating finger extension
+CH2 - EXTENSOR,Extensor digitorum,Extensor digitorum - Extensor indicis tendon sheath,Posterior Superficial,CONFIRMED,Node 330 / Mesh 308 (Extensor_digitorum_/_Extensor_indicis_tendon_sheath) - 4th dorsal wrist compartment
+CH2 - EXTENSOR,Extensor digiti minimi,Extensor digiti minimi.r,Posterior Superficial,CONFIRMED,Node 164 / Mesh 150 (Extensor_digiti_minimi.r.) - Independent little finger extensor
+CH2 - EXTENSOR,Extensor digiti minimi,Extensor digiti minimi tendon sheath,Posterior Superficial,CONFIRMED,Node 329 / Mesh 307 (Extensor_digiti_minimi_tendon_sheath) - 5th dorsal wrist compartment
+CH2 - EXTENSOR,Extensor carpi ulnaris,Humeral head of extensor carpi ulnaris.r,Posterior Superficial,CONFIRMED,Node 174 / Mesh 160 (Humeral_head_of_extensor_carpi_ulnaris.r) - Lateral epicondyle origin; wrist extension and ulnar deviation
+CH2 - EXTENSOR,Extensor carpi ulnaris,Ulnar head of extensor carpi ulnaris.r,Posterior Superficial,CONFIRMED,Node 180 / Mesh 166 (Ulnar_head_of_extensor_carpi_ulnaris.r) - Posterior border of ulna origin
+CH2 - EXTENSOR,Extensor carpi ulnaris,Common tendon of extensor carpi ulnaris.r,Posterior Superficial,CONFIRMED,Node 160 / Mesh 146 (Common_tendon_of_extensor_carpi_ulnaris.r) - Insertion onto base of 5th metacarpal
+CH2 - EXTENSOR,Extensor carpi ulnaris,Extensor carpi ulnaris tendon sheath,Posterior Superficial,CONFIRMED,Node 328 / Mesh 306 (Extensor_carpi_ulnaris_tendon_sheath) - 6th dorsal wrist compartment
+CH2 - EXTENSOR,Extensor pollicis longus,Extensor pollicis longus.r,Posterior Deep,CONFIRMED,Node 168 / Mesh 154 (Extensor_pollicis_longus.r) - Middle third of posterior ulna origin; thumb interphalangeal extensor
+CH2 - EXTENSOR,Extensor pollicis longus,Extensor pollicis longus tendon sheath,Posterior Deep,CONFIRMED,Node 332 / Mesh 310 (Extensor_pollicis_longus_tendon_sheath) - 3rd dorsal wrist compartment (around Lister's tubercle)
+CH2 - EXTENSOR,Extensor pollicis brevis,Extensor pollicis brevis.r,Posterior Deep,CONFIRMED,Node 167 / Mesh 153 (Extensor_pollicis_brevis.r) - Posterior radius origin; thumb metacarpophalangeal extensor
+CH2 - EXTENSOR,Extensor pollicis brevis,Extensor pollicis brevis tendon sheath,Posterior Deep,CONFIRMED,Node 331 / Mesh 309 (Extensor_pollicis_brevis_tendon_sheath) - 1st dorsal wrist compartment (anatomical snuffbox border)
+CH2 - EXTENSOR,Extensor indicis,Extensor indicis.r,Posterior Deep,CONFIRMED,Node 166 / Mesh 152 (Extensor_indicis.r) - Distal posterior ulna origin; independent index finger extensor
+SUPPORTING - FOREARM,Pronator teres,Humeral head of pronator teres.r,Anterior Superficial,CONFIRMED,Node 176 / Mesh 162 (Humeral_head_of_pronator_teres.r) - Forearm pronation and weak elbow flexion
+SUPPORTING - FOREARM,Pronator teres,Ulnar head of pronator teres.r,Anterior Superficial,CONFIRMED,Node 182 / Mesh 168 (Ulnar_head_of_pronator_teres.r) - Deep coronoid process head
+SUPPORTING - FOREARM,Pronator quadratus,Pronator quadratus.r,Anterior Deep,CONFIRMED,Node 178 / Mesh 164 (Pronator_quadratus.r) - Quadrangular muscle binding distal radius and ulna
+SUPPORTING - FOREARM,Supinator,Supinator.r,Posterior Deep,CONFIRMED,Node 179 / Mesh 165 (Supinator.r) - Lateral epicondyle / supinator crest; primary forearm supinator
+SUPPORTING - FOREARM,Brachioradialis,Brachioradialis muscle.r,Lateral Forearm,CONFIRMED,Node 159 / Mesh 145 (Brachioradialis_muscle.r) - Proximal lateral supracondylar ridge; mid-pronation elbow flexor
+SUPPORTING - FOREARM,Anconeus,Anconeus muscle.r,Posterior Elbow/Forearm,CONFIRMED,Node 158 / Mesh 144 (Anconeus_muscle.r) - Lateral epicondyle to olecranon; assists elbow extension and joint stabilization
+

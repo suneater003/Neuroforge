@@ -1,0 +1,143 @@
+"""
+UDP Transmitter Module for the EMG Simulation Laboratory.
+Streams rate-limited JSON telemetry packets to localhost:5006 for future
+consumption by the Unity Hybrid Digital Twin and sensor fusion coordinators.
+"""
+
+import socket
+import threading
+import time
+from typing import Dict, Optional
+
+from config import SAMPLE_RATE_HZ, UDP_HOST, UDP_PORT, UDP_TRANSMIT_RATE_HZ
+from data_models import ChannelFeatures, EMGPacket, GestureEvent, GestureState
+
+
+class UDPSender:
+    """Thread-safe, non-blocking UDP transmitter for real-time sEMG feature packets."""
+
+    def __init__(self, host: str = UDP_HOST, port: int = UDP_PORT, rate_hz: int = UDP_TRANSMIT_RATE_HZ) -> None:
+        self.host = host
+        self.port = port
+        self.interval_sec = 1.0 / rate_hz
+        self._last_send_time = 0.0
+
+        self._lock = threading.Lock()
+        self._socket: Optional[socket.socket] = None
+        self._active = False
+
+        # Diagnostic metrics
+        self.packets_sent: int = 0
+        self.bytes_sent: int = 0
+        self.send_errors: int = 0
+        self.current_packet_rate: float = 0.0
+        self._rate_window_start = time.time()
+        self._rate_counter: int = 0
+
+    def start(self) -> bool:
+        """Initialize non-blocking UDP socket and start streaming."""
+        with self._lock:
+            if self._active:
+                return True
+            try:
+                self._socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                self._socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                self._socket.setblocking(False)
+                self._active = True
+                self.packets_sent = 0
+                self.bytes_sent = 0
+                self.send_errors = 0
+                self._rate_window_start = time.time()
+                self._rate_counter = 0
+                return True
+            except Exception as e:
+                print(f"[UDPSender] Error initializing UDP socket: {e}")
+                self._active = False
+                self._socket = None
+                return False
+
+    def stop(self) -> None:
+        """Stop streaming and release socket resources cleanly."""
+        with self._lock:
+            self._active = False
+            if self._socket is not None:
+                try:
+                    self._socket.close()
+                except Exception:
+                    pass
+                self._socket = None
+
+    def is_active(self) -> bool:
+        with self._lock:
+            return self._active
+
+    def send_features(
+        self,
+        features: Dict[str, ChannelFeatures],
+        scenario: str,
+        gesture_state: Optional[GestureState] = None,
+        new_event: Optional[GestureEvent] = None,
+        signal_valid: bool = True,
+    ) -> bool:
+        """Send processed EMG feature packet if the rate interval has elapsed.
+        
+        Conforms strictly to the Phase 2 Hybrid Digital Twin JSON schema (v2):
+        {
+          "schema_version": 2,
+          "source": "synthetic_emg",
+          "timestamp_unix": float,
+          "sample_rate_hz": int,
+          "channels": { ... },
+          "gesture": {
+            "current": "REST",
+            "event": null,  // only populated on newly confirmed gesture event
+            "confidence": 0.0,
+            "duration_ms": 0,
+            "future_command": "NONE"
+          },
+          "scenario": str,
+          "signal_valid": bool
+        }
+        """
+        now = time.time()
+        if not self._active or (now - self._last_send_time) < self.interval_sec:
+            return False
+
+        self._last_send_time = now
+
+        # Create structured packet (Schema v2)
+        packet = EMGPacket.create_live(
+            features=features,
+            scenario=scenario,
+            sample_rate_hz=SAMPLE_RATE_HZ,
+            gesture_state=gesture_state,
+            new_event=new_event,
+            signal_valid=signal_valid,
+        )
+        payload_str = packet.to_json()
+        payload_bytes = payload_str.encode("utf-8")
+
+        with self._lock:
+            if not self._active or self._socket is None:
+                return False
+            try:
+                self._socket.sendto(payload_bytes, (self.host, self.port))
+                self.packets_sent += 1
+                self.bytes_sent += len(payload_bytes)
+                self._rate_counter += 1
+
+                # Update live transmission rate calculation
+                dt_rate = now - self._rate_window_start
+                if dt_rate >= 1.0:
+                    self.current_packet_rate = self._rate_counter / dt_rate
+                    self._rate_counter = 0
+                    self._rate_window_start = now
+
+                return True
+            except (BlockingIOError, socket.error):
+                # Normal non-blocking socket buffer condition
+                return False
+            except Exception as err:
+                self.send_errors += 1
+                print(f"[UDPSender] Non-fatal transmission exception: {err}")
+                return False
