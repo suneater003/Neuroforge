@@ -119,7 +119,7 @@ class BrainVisualization:
         self._scaled_lateral: Optional[pygame.Surface] = None
         self._scaled_oblique: Optional[pygame.Surface] = None
         self._brain_blit_pos: Tuple[int, int] = (0, 0)
-        self._brain_glow_cache: Dict[Tuple[int, int], pygame.Surface] = {}
+        self._brain_glow_cache: Dict[Tuple[int, int, Tuple[int, int, int], int], pygame.Surface] = {}
 
         # Subcard bounding boxes
         self.rect_brain_card: pygame.Rect = pygame.Rect(0, 0, 0, 0)
@@ -398,9 +398,9 @@ class BrainVisualization:
             b_rect,
             col_top=(22, 20, 26),
             col_bot=(12, 12, 17),
-            col_border=(88, 38, 27),
+            col_border=(52, 56, 66),
             border_radius=6,
-            alpha=236,
+            alpha=208,
         )
 
         y_cursor = b_rect.y + 7
@@ -424,9 +424,9 @@ class BrainVisualization:
             self.btn_toggle_rect,
             col_top=btn_col_top,
             col_bot=(24, 12, 11),
-            col_border=COLOR_PRIMARY_ACCENT,
+            col_border=(72, 58, 52),
             border_radius=4,
-            alpha=245,
+            alpha=218,
             shadow=False,
         )
         btn_lbl = self.font_btn.render(btn_text, True, COLOR_WARM_PALE)
@@ -453,17 +453,29 @@ class BrainVisualization:
             bx = b_rect.x + 10 + (avail_w - sw) // 2
             by = b_rect.y + header_h + (avail_h - sh) // 2
 
-            # Broad diffuse ambient glow: cached, wider than the anatomical image, and always below alpha 12.
-            glow_w = max(int(avail_w * 1.48), sw + 96)
-            glow_h = max(int(avail_h * 1.42), sh + 72)
-            glow_key = (glow_w, glow_h)
-            brain_glow = self._brain_glow_cache.get(glow_key)
-            if brain_glow is None:
-                brain_glow = get_radial_glow(glow_w, glow_h, COLOR_TERRACOTTA, max_alpha=11)
-                self._brain_glow_cache[glow_key] = brain_glow
-            gx = bx + sw // 2 - glow_w // 2
-            gy = by + sh // 2 - glow_h // 2
-            surface.blit(brain_glow, (gx, gy))
+            # Environmental illumination only: two weak, offset cached fields
+            # prevent the single centered terracotta orb effect.
+            glow_w = max(int(avail_w * 1.72), sw + 128)
+            glow_h = max(int(avail_h * 1.58), sh + 96)
+            glow_key = (glow_w, glow_h, (85, 32, 20), 5)
+            ambient = self._brain_glow_cache.get(glow_key)
+            if ambient is None:
+                ambient = get_radial_glow(glow_w, glow_h, (85, 32, 20), max_alpha=5)
+                self._brain_glow_cache[glow_key] = ambient
+            surface.blit(
+                ambient,
+                (bx + sw // 2 - glow_w // 2 - int(sw * 0.08), by + sh // 2 - glow_h // 2 + int(sh * 0.10)),
+            )
+
+            reflection_key = (max(4, glow_w // 2), max(4, glow_h // 2), (195, 74, 32), 3)
+            reflection = self._brain_glow_cache.get(reflection_key)
+            if reflection is None:
+                reflection = get_radial_glow(reflection_key[0], reflection_key[1], reflection_key[2], max_alpha=reflection_key[3])
+                self._brain_glow_cache[reflection_key] = reflection
+            surface.blit(
+                reflection,
+                (bx + sw // 2 - reflection.get_width() // 2 - int(sw * 0.16), by + sh // 2 - reflection.get_height() // 2 + int(sh * 0.14)),
+            )
 
             # Blit pristine high-resolution anatomical model (natural white/neutral gyral shading)
             surface.blit(active_surf, (bx, by))
@@ -491,9 +503,9 @@ class BrainVisualization:
             s_rect,
             col_top=(16, 17, 24),
             col_bot=(10, 12, 18),
-            col_border=(65, 30, 22),
+            col_border=(52, 56, 66),
             border_radius=6,
-            alpha=236,
+            alpha=206,
         )
 
         # 1. Card Header

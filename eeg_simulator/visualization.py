@@ -148,11 +148,11 @@ class UIButton:
         else:
             col_top = (22, 22, 30)
             col_bot = (14, 14, 20)
-            border_col = (60, 28, 22)
+            border_col = (58, 62, 72)
             text_col = COLOR_WARM_PALE
             glow = None
 
-        draw_glass_panel(surface, self.rect, col_top, col_bot, border_col, border_radius=4, alpha=245, shadow=False, specular=True, glow_color=glow, glow_alpha=20)
+        draw_glass_panel(surface, self.rect, col_top, col_bot, border_col, border_radius=4, alpha=218, shadow=False, specular=False, glow_color=glow, glow_alpha=16)
 
         text_surf = font.render(self.text, True, text_col)
         tx = self.rect.centerx - text_surf.get_width() // 2
@@ -318,6 +318,7 @@ class Dashboard:
             "alpha": deque(maxlen=40),
             "beta": deque(maxlen=40),
         }
+        self._waveform_strip_cache: Dict[Tuple[int, int, Tuple[int, int, int, int]], pygame.Surface] = {}
 
         # Initialize Fonts
         self._init_fonts()
@@ -421,7 +422,9 @@ class Dashboard:
         tab_w = 98
         tab_gap = 10
         total_tabs_w = len(nav_tabs) * tab_w + (len(nav_tabs) - 1) * tab_gap
-        tabs_start_x = (w - total_tabs_w) // 2
+        # Keep navigation in its own left-center zone so it cannot collide with
+        # the right-hand telemetry pills on compact laptop widths.
+        tabs_start_x = max(340, int(w * 0.27))
         self.nav_buttons: List[UIButton] = []
 
         for i, tab_name in enumerate(nav_tabs):
@@ -1002,9 +1005,9 @@ class Dashboard:
             self.rect_header,
             col_top=(18, 20, 28),
             col_bot=(10, 11, 16),
-            col_border=(60, 28, 20),
+            col_border=(48, 52, 62),
             border_radius=0,
-            alpha=246,
+            alpha=222,
             shadow=False,
         )
 
@@ -1076,14 +1079,14 @@ class Dashboard:
             target_rect,
             col_top=(13, 16, 23),
             col_bot=(8, 10, 15),
-            col_border=(64, 30, 23),
+            col_border=(48, 54, 64),
             border_radius=6,
-            alpha=246,
+            alpha=204,
         )
 
         header_h = 32
         header_rect = pygame.Rect(target_rect.left, target_rect.top, target_rect.width, header_h)
-        pygame.draw.line(self.surface, COLOR_PANEL_BORDER, header_rect.bottomleft, header_rect.bottomright)
+        pygame.draw.line(self.surface, (52, 56, 66), header_rect.bottomleft, header_rect.bottomright)
 
         mode_desc = "(COMPACT 4-CH MONITOR)" if is_compact else "(5.0s WINDOW | 256 Hz)"
         title = self.font_heading.render(f"LIVE EEG SIGNAL MONITOR {mode_desc}", True, COLOR_PRIMARY_TEXT)
@@ -1113,6 +1116,23 @@ class Dashboard:
         for ch in range(NUM_CHANNELS):
             strip_center_y = plot_top + (ch + 0.5) * strip_height
             strip_rect = pygame.Rect(target_rect.left + 6, plot_top + ch * strip_height, target_rect.width - 12, strip_height)
+
+            # Technical plotting strips: translucent channel-tinted surfaces
+            # distinguish the instrument from the surrounding glass cards.
+            strip_tints = [
+                (28, 34, 42, 42),
+                (30, 32, 40, 36),
+                (32, 30, 38, 34),
+                (38, 30, 42, 38),
+            ]
+            strip_h = max(1, strip_rect.height - 2)
+            strip_key = (strip_rect.width, strip_h, strip_tints[ch])
+            strip_surf = self._waveform_strip_cache.get(strip_key)
+            if strip_surf is None:
+                strip_surf = pygame.Surface((strip_rect.width, strip_h), pygame.SRCALPHA)
+                strip_surf.fill(strip_tints[ch])
+                self._waveform_strip_cache[strip_key] = strip_surf
+            self.surface.blit(strip_surf, (strip_rect.x, strip_rect.y + 1))
 
             # Baseline grid lines
             pygame.draw.line(self.surface, (30, 32, 42), (plot_left, strip_center_y), (plot_right, strip_center_y), width=1)
@@ -1161,14 +1181,14 @@ class Dashboard:
             target_rect,
             col_top=(28, 20, 24),
             col_bot=(13, 12, 17),
-            col_border=(108, 44, 27),
+            col_border=(58, 54, 60),
             border_radius=6,
-            alpha=236,
+            alpha=206,
         )
 
         header_h = 28
         header_rect = pygame.Rect(target_rect.left, target_rect.top, target_rect.width, header_h)
-        pygame.draw.line(self.surface, COLOR_PANEL_BORDER, header_rect.bottomleft, header_rect.bottomright)
+        pygame.draw.line(self.surface, (52, 56, 66), header_rect.bottomleft, header_rect.bottomright)
 
         title = self.font_heading.render("WELCH PSD (0–45 Hz)", True, COLOR_PRIMARY_TEXT)
         self.surface.blit(title, (header_rect.left + 10, header_rect.top + 6))
@@ -1233,14 +1253,14 @@ class Dashboard:
             target_rect,
             col_top=(18, 19, 27),
             col_bot=(11, 12, 17),
-            col_border=(65, 30, 22),
+            col_border=(50, 54, 62),
             border_radius=6,
-            alpha=236,
+            alpha=204,
         )
 
         header_h = 28
         header_rect = pygame.Rect(target_rect.left, target_rect.top, target_rect.width, header_h)
-        pygame.draw.line(self.surface, COLOR_PANEL_BORDER, header_rect.bottomleft, header_rect.bottomright)
+        pygame.draw.line(self.surface, (52, 56, 66), header_rect.bottomleft, header_rect.bottomright)
 
         title = self.font_heading.render("SIGNAL SUMMARY & VALIDITY", True, COLOR_PRIMARY_TEXT)
         self.surface.blit(title, (header_rect.left + 10, header_rect.top + 6))
@@ -1309,19 +1329,27 @@ class Dashboard:
             c_rect = pygame.Rect(cx, row_rect.top, card_w, card_h)
             b_color = BAND_COLORS[b_key]
 
-            # Card Background (glassmorphic dark charcoal)
+            # Card Background: individually tinted glass bodies with neutral
+            # boundaries; the band color remains an information accent.
+            band_surface_tints = {
+                "delta": ((28, 24, 31), (15, 15, 22)),
+                "theta": ((29, 26, 30), (15, 15, 21)),
+                "alpha": ((31, 25, 28), (16, 14, 20)),
+                "beta": ((31, 28, 25), (17, 15, 20)),
+            }
+            band_top, band_bottom = band_surface_tints[b_key]
             draw_glass_panel(
                 self.surface,
                 c_rect,
-                col_top=(22, 20, 28),
-                col_bot=(14, 13, 20),
-                col_border=(65, 30, 22),
+                col_top=band_top,
+                col_bot=band_bottom,
+                col_border=(52, 55, 63),
                 border_radius=5,
-                alpha=236,
+                alpha=202,
             )
 
             # Left color accent stripe
-            pygame.draw.rect(self.surface, b_color, pygame.Rect(cx, row_rect.top, 3, card_h), border_top_left_radius=5, border_bottom_left_radius=5)
+            pygame.draw.rect(self.surface, b_color, pygame.Rect(cx, row_rect.top, 4, card_h), border_top_left_radius=5, border_bottom_left_radius=5)
 
             # Greek Symbol Glyph + Band Name
             sym_surf = self.font_heading.render(b_sym, True, b_color)

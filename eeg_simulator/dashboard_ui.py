@@ -85,11 +85,11 @@ def get_panel_shadow(width: int, height: int, border_radius: int = 6) -> pygame.
     if key in _SHADOW_CACHE:
         return _SHADOW_CACHE[key]
 
-    sh_surf = pygame.Surface((width + 8, height + 8), pygame.SRCALPHA)
-    # Layer 1: Soft diffuse outer shadow
-    pygame.draw.rect(sh_surf, (0, 0, 0, 38), (0, 3, width + 8, height + 5), border_radius=border_radius + 3)
-    # Layer 2: Deeper contact shadow
-    pygame.draw.rect(sh_surf, (0, 0, 0, 65), (2, 2, width + 4, height + 3), border_radius=border_radius + 1)
+    sh_surf = pygame.Surface((width + 16, height + 16), pygame.SRCALPHA)
+    # Broad, low-contrast separation keeps the cards lifted without blackening
+    # the already-dark atmospheric background.
+    pygame.draw.rect(sh_surf, (0, 0, 0, 24), (0, 6, width + 16, height + 8), border_radius=border_radius + 6)
+    pygame.draw.rect(sh_surf, (0, 0, 0, 44), (4, 4, width + 8, height + 6), border_radius=border_radius + 3)
 
     _SHADOW_CACHE[key] = sh_surf
     return sh_surf
@@ -101,7 +101,7 @@ def get_vertical_gradient(
     top_color: Tuple[int, int, int],
     bottom_color: Tuple[int, int, int],
     border_radius: int = 0,
-    surface_alpha: int = 236,
+    surface_alpha: int = 210,
 ) -> pygame.Surface:
     """Return a precomputed vertical linear gradient surface with corner rounding and alpha."""
     width = max(1, width)
@@ -119,8 +119,9 @@ def get_vertical_gradient(
         r = int(r1 + (r2 - r1) * t)
         g = int(g1 + (g2 - g1) * t)
         b = int(b1 + (b2 - b1) * t)
-        # Subtle vertical alpha variation (frosted glass appearance)
-        a = max(0, min(255, int(surface_alpha - 10 * t)))
+        # Slightly more transparent at the lower edge so the background remains
+        # perceptible through the dark glass surface.
+        a = max(0, min(255, int(surface_alpha - 12 * t)))
         col_surf.set_at((0, y), (r, g, b, a))
 
     surf.blit(pygame.transform.scale(col_surf, (width, height)), (0, 0))
@@ -192,8 +193,9 @@ def get_atmospheric_background(width: int, height: int) -> pygame.Surface:
 
     bg = pygame.Surface((width, height))
 
-    # Multi-stop 4-point diagonal gradient
-    gw, gh = 64, 48
+    # Medium-resolution field retains visible tonal transitions after scaling
+    # while remaining a one-time cached operation per screen size.
+    gw, gh = 128, 80
     g_small = pygame.Surface((gw, gh))
     c1 = COLOR_NEAR_BLACK  # (8, 9, 13)
     c2 = COLOR_CHARCOAL    # (16, 19, 26)
@@ -224,22 +226,17 @@ def get_atmospheric_background(width: int, height: int) -> pygame.Surface:
 
     bg.blit(pygame.transform.smoothscale(g_small, (width, height)), (0, 0))
 
-    # Soft diffuse atmospheric blooms: restrained enough to preserve the near-black base.
-    bloom_w = int(width * 0.58)
-    bloom_h = int(height * 0.68)
-    bloom_surf = get_radial_glow(bloom_w, bloom_h, (193, 72, 35), max_alpha=22)
-    bg.blit(bloom_surf, (int(width * 0.02), int(height * 0.04)), special_flags=pygame.BLEND_RGBA_ADD)
+    # Distinct atmospheric regions. These use normal per-pixel alpha compositing
+    # so the warm lighting settles into the base instead of becoming a bright
+    # additive wash.
+    atmosphere = get_radial_glow(int(width * 0.62), int(height * 0.58), (135, 52, 24), max_alpha=12)
+    bg.blit(atmosphere, (int(width * 0.02), int(height * 0.06)))
 
-    glow2_w = int(width * 0.62)
-    glow2_h = int(height * 0.50)
-    glow2_surf = get_radial_glow(glow2_w, glow2_h, COLOR_TERRACOTTA, max_alpha=14)
-    bg.blit(glow2_surf, (int(width * 0.34), int(height * 0.43)), special_flags=pygame.BLEND_RGBA_ADD)
+    brain_light = get_radial_glow(int(width * 0.40), int(height * 0.46), (195, 74, 32), max_alpha=8)
+    bg.blit(brain_light, (int(width * 0.01), int(height * 0.16)))
 
-    # A low-contrast charcoal bloom separates the lower workspace from the near-black header.
-    glow3_w = int(width * 0.38)
-    glow3_h = int(height * 0.35)
-    glow3_surf = get_radial_glow(glow3_w, glow3_h, (16, 19, 26), max_alpha=30)
-    bg.blit(glow3_surf, (int(width * 0.58), int(height * 0.02)), special_flags=pygame.BLEND_RGBA_ADD)
+    lower_warmth = get_radial_glow(int(width * 0.58), int(height * 0.30), (85, 32, 20), max_alpha=10)
+    bg.blit(lower_warmth, (int(width * 0.27), int(height * 0.67)))
 
     _BG_COMPOSITE_CACHE[key] = bg
     return bg
@@ -250,9 +247,9 @@ def draw_glass_panel(
     rect: pygame.Rect,
     col_top: Tuple[int, int, int] = (18, 20, 28),
     col_bot: Tuple[int, int, int] = (10, 12, 18),
-    col_border: Tuple[int, int, int] = (70, 32, 22),
+    col_border: Tuple[int, int, int] = (48, 52, 62),
     border_radius: int = 6,
-    alpha: int = 236,
+    alpha: int = 210,
     shadow: bool = True,
     specular: bool = True,
     glow_color: Optional[Tuple[int, int, int]] = None,
@@ -265,7 +262,7 @@ def draw_glass_panel(
     # 1. Soft ambient drop shadow
     if shadow:
         sh_surf = get_panel_shadow(rect.width, rect.height, border_radius)
-        surface.blit(sh_surf, (rect.x - 4, rect.y - 1))
+        surface.blit(sh_surf, (rect.x - 8, rect.y - 4))
 
     # 2. Restrained luminous outer glow (if requested)
     if glow_color is not None:
@@ -282,11 +279,11 @@ def draw_glass_panel(
     # 5. Restrained luminous top edge (specular reflection)
     if specular and rect.width > border_radius * 2 and rect.height > 6:
         specular_surf = pygame.Surface((rect.width - border_radius * 2, 1), pygame.SRCALPHA)
-        specular_surf.fill((255, 230, 220, 28))
+        specular_surf.fill((255, 230, 220, 18))
         surface.blit(specular_surf, (rect.x + border_radius, rect.y + 1))
         if rect.height > 24:
             inner_rect = pygame.Rect(rect.x + 1, rect.y + 1, rect.width - 2, rect.height - 2)
-            pygame.draw.rect(surface, (255, 209, 168, 18), inner_rect, width=1, border_radius=max(1, border_radius - 1))
+            pygame.draw.rect(surface, (255, 209, 168, 10), inner_rect, width=1, border_radius=max(1, border_radius - 1))
 
 
 # Reusable alias for compatibility
@@ -305,8 +302,10 @@ def draw_status_pill(
 ) -> None:
     """Draw a clean, glass-like status pill with optional status indicator dot."""
     r = rect.height // 2
-    pygame.draw.rect(surface, bg_color, rect, border_radius=r)
-    pygame.draw.rect(surface, border_color, rect, width=1, border_radius=r)
+    pill = pygame.Surface(rect.size, pygame.SRCALPHA)
+    pill.fill((*bg_color, 185))
+    pygame.draw.rect(pill, (*border_color, 190), pill.get_rect(), width=1, border_radius=r)
+    surface.blit(pill, rect.topleft)
 
     content_x = rect.x + 8
     if dot_color:
