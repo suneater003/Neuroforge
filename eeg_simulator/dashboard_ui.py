@@ -764,7 +764,7 @@ class EEGHelpOverlay:
                 "Signal Flow Architecture",
                 [
                     "[ EEG Simulator ]  ───(UDP 127.0.0.1:5005)───>  [ Unity UDP Receiver ]",
-                    "                                                            │",
+                    "                                                            |",
                     "                                                            ▼",
                     "[ 3D Object Spawner ]  <───  [ Procedural Material ]  <───  [ Feature Mapper ]",
                     "• Beta Power  -->  Spawns geometric primitives and scales kinematic rotation rate",

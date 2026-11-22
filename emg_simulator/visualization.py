@@ -790,9 +790,13 @@ class Dashboard:
         )
         px += stat_w + 8
 
+        # Pills must never run under the navigation tabs (observed overlap at 1366 px).
+        pill_limit = min((r.x for r in self.nav_buttons.values()), default=self.surface.get_width()) - 8
+
         # 5. Active Scenario Pill
         scen_w = 140
-        draw_status_pill(
+        if px + scen_w <= pill_limit:
+          draw_status_pill(
             self.surface,
             pygame.Rect(px, pill_y, scen_w, pill_h),
             f"SCEN: {self.scenario_ctrl.active_scenario[:11]}",
@@ -800,13 +804,14 @@ class Dashboard:
             text_color=COLOR_SECONDARY_ACCENT,
             bg_color=(8, 38, 30),
             border_color=COLOR_PANEL_BORDER,
-        )
+          )
         px += scen_w + 8
 
         # 6. UDP Status Pill
         udp_w = 115
         is_udp = telemetry.udp_active
-        draw_status_pill(
+        if px + udp_w <= pill_limit:
+          draw_status_pill(
             self.surface,
             pygame.Rect(px, pill_y, udp_w, pill_h),
             "UDP: 5006 ON" if is_udp else "UDP: STANDBY",
@@ -815,7 +820,7 @@ class Dashboard:
             bg_color=(8, 38, 30),
             border_color=COLOR_EMERALD if is_udp else COLOR_PANEL_BORDER,
             dot_color=COLOR_EMERALD if is_udp else None,
-        )
+          )
 
         # 7. Quiet navigation tabs: one active surface, no extra card chrome.
         for tab, tab_rect in self.nav_buttons.items():

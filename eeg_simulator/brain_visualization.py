@@ -626,13 +626,13 @@ class BrainVisualization:
 
         # Line 1: Relative Band Powers (Warm, crisp contrast)
         band_str = (
-            f"δ (0.5-4Hz): {delta_p:.0f}%  │  "
-            f"θ (4-8Hz): {theta_p:.0f}%  │  "
-            f"α (8-13Hz): {alpha_p:.0f}%  │  "
+            f"δ (0.5-4Hz): {delta_p:.0f}%  |  "
+            f"θ (4-8Hz): {theta_p:.0f}%  |  "
+            f"α (8-13Hz): {alpha_p:.0f}%  |  "
             f"β (13-30Hz): {beta_p:.0f}%"
         )
         if self.font_telemetry.size(band_str)[0] > s_rect.width - 20:
-            band_str = f"δ: {delta_p:.0f}% │ θ: {theta_p:.0f}% │ α: {alpha_p:.0f}% │ β: {beta_p:.0f}%"
+            band_str = f"δ: {delta_p:.0f}% | θ: {theta_p:.0f}% | α: {alpha_p:.0f}% | β: {beta_p:.0f}%"
 
         surface.blit(self.font_telemetry.render(band_str, True, COLOR_WARM_PALE), (s_rect.x + 10, line1_y))
 
@@ -642,7 +642,7 @@ class BrainVisualization:
         surface.blit(self.font_telemetry.render(idx_str, True, COLOR_LUMINOUS_ORANGE), (s_rect.x + 10, line2_y))
 
         # Line 3: Unity Mapping Explanation (Legible terracotta secondary)
-        unity_str = "Unity: β -> Continuous Rate Scaling  │  α -> Material Emission"
+        unity_str = "Unity: α -> Deformation  |  β -> Glow & Light  |  Activity -> Speed"
         if self.font_telemetry.size(unity_str)[0] > s_rect.width - 20:
-            unity_str = "Unity: β -> Rate Scale  │  α -> Emission"
+            unity_str = "Unity: α -> Deform  |  β -> Glow/Light"
         surface.blit(self.font_telemetry.render(unity_str, True, COLOR_TEXT_MUTED), (s_rect.x + 10, line3_y))

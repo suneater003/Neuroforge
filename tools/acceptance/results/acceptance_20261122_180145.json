@@ -1,0 +1,107 @@
+{
+  "session_folder": "C:\\Users\\User\\AppData\\LocalLow\\DefaultCompany\\My project (1)\\BCI3DStudio\\Sessions\\S20261122-121533-2065",
+  "results": [
+    {
+      "test": "01 REST produces no commands",
+      "passed": true,
+      "seconds": 15.0,
+      "evidence": "15 s REST: 0 commands, 0 state changes"
+    },
+    {
+      "test": "02 Create cube/sphere/cylinder hands-free",
+      "passed": false,
+      "seconds": 29.0,
+      "evidence": "FAILED: expected menu 'Main Menu', Unity reports focus ('', '', -1) state "
+    },
+    {
+      "test": "03 Select objects without mouse",
+      "passed": false,
+      "seconds": 29.0,
+      "evidence": "FAILED: expected menu 'Main Menu', Unity reports focus ('', '', -1) state "
+    },
+    {
+      "test": "04a Translate (X)",
+      "passed": false,
+      "seconds": 29.0,
+      "evidence": "FAILED: expected menu 'Main Menu', Unity reports focus ('', '', -1) state "
+    },
+    {
+      "test": "04b Rotate (Y)",
+      "passed": false,
+      "seconds": 29.1,
+      "evidence": "FAILED: expected menu 'Main Menu', Unity reports focus ('', '', -1) state "
+    },
+    {
+      "test": "04c Scale (uniform)",
+      "passed": false,
+      "seconds": 29.0,
+      "evidence": "FAILED: expected menu 'Main Menu', Unity reports focus ('', '', -1) state "
+    },
+    {
+      "test": "05 Camera orbit / zoom",
+      "passed": false,
+      "seconds": 29.0,
+      "evidence": "FAILED: expected menu 'Main Menu', Unity reports focus ('', '', -1) state "
+    },
+    {
+      "test": "06 Change mesh density",
+      "passed": false,
+      "seconds": 29.1,
+      "evidence": "FAILED: expected menu 'Main Menu', Unity reports focus ('', '', -1) state "
+    },
+    {
+      "test": "07 Every deformation mode",
+      "passed": false,
+      "seconds": 29.1,
+      "evidence": "FAILED: expected menu 'Main Menu', Unity reports focus ('', '', -1) state "
+    },
+    {
+      "test": "08 EEG alpha drives deformation",
+      "passed": false,
+      "seconds": 36.4,
+      "evidence": "FAILED: EEG alpha did not raise deformation: alpha_norm 0.34 -> 0.34 -> 0.34; deform intensity 0.00 -> 0.00 -> 0.00"
+    },
+    {
+      "test": "09 Material and glow",
+      "passed": false,
+      "seconds": 29.0,
+      "evidence": "FAILED: expected menu 'Main Menu', Unity reports focus ('', '', -1) state "
+    },
+    {
+      "test": "10 EEG beta drives real lighting",
+      "passed": false,
+      "seconds": 35.2,
+      "evidence": "FAILED: EEG beta did not raise the real point light: beta_norm 0.00->0.00; point light 2.00->2.00; emission 0.00->0.00"
+    },
+    {
+      "test": "11/12 Navigate, confirm and cancel (undo/redo)",
+      "passed": false,
+      "seconds": 29.0,
+      "evidence": "FAILED: expected menu 'Main Menu', Unity reports focus ('', '', -1) state "
+    },
+    {
+      "test": "13 Save and load",
+      "passed": false,
+      "seconds": 29.0,
+      "evidence": "FAILED: expected menu 'Main Menu', Unity reports focus ('', '', -1) state "
+    },
+    {
+      "test": "15 Export OBJ",
+      "passed": false,
+      "seconds": 29.0,
+      "evidence": "FAILED: expected menu 'Main Menu', Unity reports focus ('', '', -1) state "
+    },
+    {
+      "test": "16 Delete with confirmation",
+      "passed": false,
+      "seconds": 29.0,
+      "evidence": "FAILED: expected menu 'Main Menu', Unity reports focus ('', '', -1) state "
+    },
+    {
+      "test": "17 EEG-only / EMG-only signal loss and recovery",
+      "passed": false,
+      "seconds": 36.1,
+      "evidence": "FAILED: expected menu 'Main Menu', Unity reports focus ('', '', -1) state "
+    }
+  ]
+}

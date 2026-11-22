@@ -1,0 +1,29 @@
+EEG service: mode=headless tick=29.97 Hz send=20.0/s udp=True
+EMG service: mode=headless tick=30.0 Hz send=19.71/s udp=True
+Unity session: C:\Users\User\AppData\LocalLow\DefaultCompany\My project (1)\BCI3DStudio\Sessions\S20261122-125514-D47A
+Driving startup wizard ...
+  wizard step 4 Calibrate EEG
+  wizard step 5 Calibrate EMG
+  wizard step 6 Test gestures
+  wizard step 7 Ready
+Wizard events: [('wizard_step', 'Initialise workspace'), ('wizard_start', ''), ('wizard_step', 'Start / verify EEG service'), ('wizard_step', 'Start / verify EMG service'), ('wizard_step', 'Confirm both UDP streams'), ('wizard_step', 'Calibrate EEG'), ('wizard_step', 'Calibrate EMG'), ('wizard_step', 'Test gestures'), ('wizard_step', 'Ready'), ('wizard_end', '1')]
+Calibration results: ['EEG calibrated: alpha 0.546->0.806, beta 0.051->0.647', 'EMG calibrated: flex 0.03->0.37, ext 0.03->0.39, neutral zone 0.07, confirm OK, back OK']
+[PASS] 01 REST produces no commands: 15 s REST: 0 commands, 0 state changes
+[PASS] 02 Create cube/sphere/cylinder hands-free: created+auto-selected Cube_1, Sphere_2, Cylinder_3
+[PASS] 03 Select objects without mouse: browsed next,next,previous; Selected Cube_1
+[PASS] 04a Translate (X): Translate Axis X: extensor delta=(+13.75, +0.00, +0.00), flexor delta=(-12.23, +0.00, +0.00) (one undo step per contraction)
+[PASS] 04b Rotate (Y): Rotate Axis Y: extensor delta=(+0.00, +359.74, +0.00), flexor delta=(+0.00, -23.96, +0.00) (one undo step per contraction)
+[PASS] 04c Scale (uniform): Scale Uniform: extensor delta=(+3.89, +3.89, +3.89), flexor delta=(-4.32, -4.32, -4.32) (one undo step per contraction)
+[PASS] 05 Camera orbit / zoom: Orbit: yaw 0->100, dist 5.9->5.9; Zoom: yaw 100->100, dist 5.9->2.5
+[FAIL] 06 Change mesh density: FAILED: expected menu 'Main Menu', Unity reports focus ('', '', -1) state Direct
+[PASS] 07 Every deformation mode: intensity 0.6, cycled all 7 modes: [1, 2, 3, 4, 5, 6, 0]
+[PASS] 08 EEG alpha drives deformation: alpha_norm 0.06 -> 1.00 -> 0.11; deform intensity 0.63 -> 1.00 -> 0.73
+[PASS] 09 Material and glow: colour preset stepped, manual emission 1.00 HDR
+[PASS] 10 EEG beta drives real lighting: beta_norm 0.00->1.00; point light 2.00->5.99; emission 1.00->4.00
+[PASS] 11/12 Navigate, confirm and cancel (undo/redo): undo 'Emission', redo 'Emission'
+[PASS] 13 Save and load: Saved 3 objects to slot 1; Loaded 3/3 objects from slot 1
+[PASS] 15 Export OBJ: Exported 3 object(s) to C:/Users/User/AppData/LocalLow/DefaultCompany/My project (1)\BCI3DStudio\Exports\bci3d_20261122_130532.obj
+[PASS] 16 Delete with confirmation: default NO cancelled; explicit YES -> Deleted Cube_1
+[FAIL] 17 EEG-only / EMG-only signal loss and recovery: FAILED: could not focus 'Transform' (last focus ('Main Menu', 'Settings', 10))
+
+15/17 acceptance tests passed. Results: D:\programs\major\tools\acceptance\results\acceptance_20261122_183732.json

@@ -129,7 +129,7 @@ COLOR_GRID_SUBTLE = (8, 28, 22)         # Even subtler grid subdivision
 
 # Disclaimers & Regulatory Notices
 DISCLAIMER_TEXT = "SYNTHETIC EMG SIMULATION — NOT A MEDICAL DEVICE — NOT A REAL MUSCLE MEASUREMENT"
-VIS_LEGEND_TEXT = "Abstract Simulation: Motor unit action potential summation (not anatomical imaging)"
+VIS_LEGEND_TEXT = "Illustrative simulated activation - not measured anatomy or muscle force"
 CLASSIFIER_LABEL_TEXT = "Synthetic EMG Gesture Classifier — Inferred from Simulated Muscle Potentials"
 
 # ==============================================================================

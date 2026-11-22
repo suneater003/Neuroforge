@@ -1,0 +1,107 @@
+{
+  "session_folder": "C:\\Users\\User\\AppData\\LocalLow\\DefaultCompany\\My project (1)\\BCI3DStudio\\Sessions\\S20261122-125514-D47A",
+  "results": [
+    {
+      "test": "01 REST produces no commands",
+      "passed": true,
+      "seconds": 15.0,
+      "evidence": "15 s REST: 0 commands, 0 state changes"
+    },
+    {
+      "test": "02 Create cube/sphere/cylinder hands-free",
+      "passed": true,
+      "seconds": 30.0,
+      "evidence": "created+auto-selected Cube_1, Sphere_2, Cylinder_3"
+    },
+    {
+      "test": "03 Select objects without mouse",
+      "passed": true,
+      "seconds": 16.7,
+      "evidence": "browsed next,next,previous; Selected Cube_1"
+    },
+    {
+      "test": "04a Translate (X)",
+      "passed": true,
+      "seconds": 38.0,
+      "evidence": "Translate Axis X: extensor delta=(+13.75, +0.00, +0.00), flexor delta=(-12.23, +0.00, +0.00) (one undo step per contraction)"
+    },
+    {
+      "test": "04b Rotate (Y)",
+      "passed": true,
+      "seconds": 42.5,
+      "evidence": "Rotate Axis Y: extensor delta=(+0.00, +359.74, +0.00), flexor delta=(+0.00, -23.96, +0.00) (one undo step per contraction)"
+    },
+    {
+      "test": "04c Scale (uniform)",
+      "passed": true,
+      "seconds": 42.5,
+      "evidence": "Scale Uniform: extensor delta=(+3.89, +3.89, +3.89), flexor delta=(-4.32, -4.32, -4.32) (one undo step per contraction)"
+    },
+    {
+      "test": "05 Camera orbit / zoom",
+      "passed": true,
+      "seconds": 80.5,
+      "evidence": "Orbit: yaw 0->100, dist 5.9->5.9; Zoom: yaw 100->100, dist 5.9->2.5"
+    },
+    {
+      "test": "06 Change mesh density",
+      "passed": false,
+      "seconds": 6.3,
+      "evidence": "FAILED: expected menu 'Main Menu', Unity reports focus ('', '', -1) state Direct"
+    },
+    {
+      "test": "07 Every deformation mode",
+      "passed": true,
+      "seconds": 76.2,
+      "evidence": "intensity 0.6, cycled all 7 modes: [1, 2, 3, 4, 5, 6, 0]"
+    },
+    {
+      "test": "08 EEG alpha drives deformation",
+      "passed": true,
+      "seconds": 12.2,
+      "evidence": "alpha_norm 0.06 -> 1.00 -> 0.11; deform intensity 0.63 -> 1.00 -> 0.73"
+    },
+    {
+      "test": "09 Material and glow",
+      "passed": true,
+      "seconds": 54.8,
+      "evidence": "colour preset stepped, manual emission 1.00 HDR"
+    },
+    {
+      "test": "10 EEG beta drives real lighting",
+      "passed": true,
+      "seconds": 11.2,
+      "evidence": "beta_norm 0.00->1.00; point light 2.00->5.99; emission 1.00->4.00"
+    },
+    {
+      "test": "11/12 Navigate, confirm and cancel (undo/redo)",
+      "passed": true,
+      "seconds": 36.3,
+      "evidence": "undo 'Emission', redo 'Emission'"
+    },
+    {
+      "test": "13 Save and load",
+      "passed": true,
+      "seconds": 57.3,
+      "evidence": "Saved 3 objects to slot 1; Loaded 3/3 objects from slot 1"
+    },
+    {
+      "test": "15 Export OBJ",
+      "passed": true,
+      "seconds": 40.6,
+      "evidence": "Exported 3 object(s) to C:/Users/User/AppData/LocalLow/DefaultCompany/My project (1)\\BCI3DStudio\\Exports\\bci3d_20261122_130532.obj"
+    },
+    {
+      "test": "16 Delete with confirmation",
+      "passed": true,
+      "seconds": 50.4,
+      "evidence": "default NO cancelled; explicit YES -> Deleted Cube_1"
+    },
+    {
+      "test": "17 EEG-only / EMG-only signal loss and recovery",
+      "passed": false,
+      "seconds": 60.0,
+      "evidence": "FAILED: could not focus 'Transform' (last focus ('Main Menu', 'Settings', 10))"
+    }
+  ]
+}

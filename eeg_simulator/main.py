@@ -101,7 +101,18 @@ def run_service(udp_on: bool, mode: str, conn=None, log_path: str = "", acq_enab
         SERVICE_CONTROL_PORT,
         status_fn=lambda: build_status(worker, udp_sender, scenario_ctrl, mode),
         commands={"STOP": request_stop, "UDP_ON": udp_sender.start, "UDP_OFF": udp_sender.stop},
+        arg_commands={"SCENARIO": lambda name: set_scenario(name)},
     )
+
+    def set_scenario(name: str) -> bool:
+        from scenarios import SCENARIO_PRESETS
+        key = name.strip().upper()
+        if key not in SCENARIO_PRESETS:
+            return False
+        with worker.lock:
+            scenario_ctrl.apply_scenario(key)
+        return True
+
     if not control.acquire():
         msg = (f"[EEG Simulator] Another instance already owns control port {SERVICE_CONTROL_PORT}. "
                "Refusing to start a duplicate UDP stream.")
@@ -136,6 +147,7 @@ def run_service(udp_on: bool, mode: str, conn=None, log_path: str = "", acq_enab
             if snap is None:
                 return worker.ticks, None
             payload = dict(snap)
+            payload["scenario"] = scenario_ctrl.current_scenario
             payload["stats"] = {
                 "samples_generated": worker.samples_generated, "ticks": worker.ticks,
                 "udp_active": udp_sender.is_active(),
@@ -327,6 +339,9 @@ def _run_dashboard(args) -> None:
                 last_acq = acq_now
                 send(("acq", acq_now))
 
+            ext = snap.get("scenario")
+            if ext and ext != shadow_scen.current_scenario:
+                shadow_scen.apply_scenario(ext)   # local shadow only (change came from the pipeline)
             try:
                 st = snap["stats"]
                 metrics = snap["metrics"]

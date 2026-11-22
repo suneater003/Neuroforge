@@ -1,0 +1,12 @@
+{
+  "session_folder": "C:\\Users\\User\\AppData\\LocalLow\\DefaultCompany\\My project (1)\\BCI3DStudio\\Sessions\\S20261122-150444-8309",
+  "results": [
+    {
+      "test": "15 Export OBJ",
+      "passed": false,
+      "seconds": 30.2,
+      "evidence": "FAILED: no export status"
+    }
+  ],
+  "unrecognised_pulses_retried": 0
+}

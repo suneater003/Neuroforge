@@ -10,6 +10,7 @@ start/stop scripts):
     UDP_ON   -> start UDP streaming
     UDP_OFF  -> stop UDP streaming
     STOP     -> graceful shutdown
+    SCENARIO <name> -> switch the synthetic scenario (simulation-first stimulus)
 
 Only loopback connections are accepted.
 """
@@ -23,10 +24,14 @@ from typing import Callable, Dict
 
 class ServiceControl:
     def __init__(self, port: int, status_fn: Callable[[], Dict],
-                 commands: Dict[str, Callable[[], object]]) -> None:
+                 commands: Dict[str, Callable[[], object]],
+                 arg_commands: Dict[str, Callable[[str], bool]] = None) -> None:
         self.port = port
         self.status_fn = status_fn
         self.commands = commands
+        # Commands with one argument, e.g. "SCENARIO HIGH ALPHA" (used for simulator-driven
+        # calibration stimuli and automated acceptance tests).
+        self.arg_commands = arg_commands or {}
         self._sock = None
         self._thread = None
         self._stop = threading.Event()
@@ -70,11 +75,17 @@ class ServiceControl:
                     continue
                 conn.settimeout(1.0)
                 try:
-                    cmd = conn.recv(256).decode("ascii", "replace").strip().upper()
+                    raw = conn.recv(256).decode("ascii", "replace").strip()
+                    cmd, _, arg = raw.partition(" ")
+                    cmd = cmd.upper()
+                    arg = arg.strip()
                     if cmd == "STATUS":
                         status = dict(self.status_fn())
                         status["pid"] = os.getpid()
                         reply = json.dumps(status)
+                    elif cmd in self.arg_commands and arg:
+                        ok = self.arg_commands[cmd](arg)
+                        reply = json.dumps({"ok": bool(ok), "command": cmd, "arg": arg})
                     elif cmd in self.commands:
                         self.commands[cmd]()
                         reply = json.dumps({"ok": True, "command": cmd})

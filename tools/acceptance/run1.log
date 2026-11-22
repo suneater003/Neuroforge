@@ -1,0 +1,36 @@
+EEG service: mode=headless tick=29.97 Hz send=20.0/s udp=True
+EMG service: mode=headless tick=29.92 Hz send=20.33/s udp=True
+Unity session: C:\Users\User\AppData\LocalLow\DefaultCompany\My project (1)\BCI3DStudio\Sessions\S20261122-121533-2065
+Driving startup wizard ...
+  wizard step 3 Confirm both UDP streams
+  wizard step 5 Calibrate EMG
+  wizard step 6 Test gestures
+  no progress on step 6 - clench to retry
+  no progress on step 6 - clench to retry
+  no progress on step 6 - clench to retry
+  no progress on step 6 - clench to retry
+  no progress on step 6 - clench to retry
+  no progress on step 6 - clench to retry
+  no progress on step 6 - clench to retry
+  no progress on step 6 - clench to retry
+Wizard events: [('wizard_step', 'Initialise workspace'), ('wizard_start', ''), ('wizard_step', 'Start / verify EEG service'), ('wizard_step', 'Start / verify EMG service'), ('wizard_step', 'Confirm both UDP streams'), ('wizard_step', 'Calibrate EEG'), ('wizard_step', 'Calibrate EMG'), ('wizard_step', 'Test gestures'), ('wizard_failed', '')]
+Calibration results: ['EEG calibrated: alpha 0.554->0.892, beta 0.052->0.655', 'EMG calibrated: flex 0.03->0.37, ext 0.03->0.38, neutral zone 0.06, confirm OK, back OK']
+[PASS] 01 REST produces no commands: 15 s REST: 0 commands, 0 state changes
+[FAIL] 02 Create cube/sphere/cylinder hands-free: FAILED: expected menu 'Main Menu', Unity reports focus ('', '', -1) state 
+[FAIL] 03 Select objects without mouse: FAILED: expected menu 'Main Menu', Unity reports focus ('', '', -1) state 
+[FAIL] 04a Translate (X): FAILED: expected menu 'Main Menu', Unity reports focus ('', '', -1) state 
+[FAIL] 04b Rotate (Y): FAILED: expected menu 'Main Menu', Unity reports focus ('', '', -1) state 
+[FAIL] 04c Scale (uniform): FAILED: expected menu 'Main Menu', Unity reports focus ('', '', -1) state 
+[FAIL] 05 Camera orbit / zoom: FAILED: expected menu 'Main Menu', Unity reports focus ('', '', -1) state 
+[FAIL] 06 Change mesh density: FAILED: expected menu 'Main Menu', Unity reports focus ('', '', -1) state 
+[FAIL] 07 Every deformation mode: FAILED: expected menu 'Main Menu', Unity reports focus ('', '', -1) state 
+[FAIL] 08 EEG alpha drives deformation: FAILED: EEG alpha did not raise deformation: alpha_norm 0.34 -> 0.34 -> 0.34; deform intensity 0.00 -> 0.00 -> 0.00
+[FAIL] 09 Material and glow: FAILED: expected menu 'Main Menu', Unity reports focus ('', '', -1) state 
+[FAIL] 10 EEG beta drives real lighting: FAILED: EEG beta did not raise the real point light: beta_norm 0.00->0.00; point light 2.00->2.00; emission 0.00->0.00
+[FAIL] 11/12 Navigate, confirm and cancel (undo/redo): FAILED: expected menu 'Main Menu', Unity reports focus ('', '', -1) state 
+[FAIL] 13 Save and load: FAILED: expected menu 'Main Menu', Unity reports focus ('', '', -1) state 
+[FAIL] 15 Export OBJ: FAILED: expected menu 'Main Menu', Unity reports focus ('', '', -1) state 
+[FAIL] 16 Delete with confirmation: FAILED: expected menu 'Main Menu', Unity reports focus ('', '', -1) state 
+[FAIL] 17 EEG-only / EMG-only signal loss and recovery: FAILED: expected menu 'Main Menu', Unity reports focus ('', '', -1) state 
+
+1/17 acceptance tests passed. Results: d:\programs\major\tools\acceptance\results\acceptance_20261122_180145.json

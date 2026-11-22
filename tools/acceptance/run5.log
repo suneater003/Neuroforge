@@ -1,0 +1,6 @@
+EEG service: mode=headless tick=30.0 Hz send=20.33/s udp=True
+EMG service: mode=headless tick=30.0 Hz send=20.33/s udp=True
+Unity session: C:\Users\User\AppData\LocalLow\DefaultCompany\My project (1)\BCI3DStudio\Sessions\S20261122-125514-D47A
+[PASS] 06 Change mesh density: density changed to High (real topology rebuild, undoable)
+
+1/1 acceptance tests passed. Unrecognised pulses retried: 0. Results: d:\programs\major\tools\acceptance\results\acceptance_20261122_184315.json

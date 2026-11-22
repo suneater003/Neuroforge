@@ -1,0 +1,9 @@
+EEG service: mode=headless tick=29.97 Hz send=19.97/s udp=True
+EMG service: mode=headless tick=29.96 Hz send=19.94/s udp=True
+Unity session: C:\Users\User\AppData\LocalLow\DefaultCompany\My project (1)\BCI3DStudio\Sessions\S20261122-125514-D47A
+[FAIL] 06 Change mesh density: FAILED: could not focus 'Deform & Density' (last focus ('Main Menu', 'Help', 11))
+  (pulse not recognised - repeating once)
+[PASS] 17 EEG-only / EMG-only signal loss and recovery: EEG off: state Stale, alpha_norm 0.0000, emg Connected; EMG off mid-motion: state Stale, differential 0.000, eeg Connected; recovered: eeg Connected, emg Connected
+[PASS] 16 Delete with confirmation: default NO cancelled; explicit YES -> Deleted Sphere_2
+
+2/3 acceptance tests passed. Unrecognised pulses retried: 1. Results: d:\programs\major\tools\acceptance\results\acceptance_20261122_184216.json

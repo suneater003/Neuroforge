@@ -1,0 +1,12 @@
+EEG service: mode=headless tick=30.01 Hz send=20.33/s udp=True
+EMG service: mode=headless tick=29.98 Hz send=19.68/s udp=True
+Unity session: C:\Users\User\AppData\LocalLow\DefaultCompany\My project (1)\BCI3DStudio\Sessions\S20261122-124925-4986
+Driving startup wizard ...
+  wizard step 3 Confirm both UDP streams
+Wizard events: [('wizard_step', 'Initialise workspace'), ('wizard_start', ''), ('wizard_step', 'Start / verify EEG service'), ('wizard_step', 'Start / verify EMG service'), ('wizard_step', 'Confirm both UDP streams'), ('wizard_end', '0')]
+Calibration results: []
+[PASS] 01 REST produces no commands: 15 s REST: 0 commands, 0 state changes
+[PASS] 02 Create cube/sphere/cylinder hands-free: created+auto-selected Cube_2, Sphere_3, Cylinder_4
+[FAIL] 03 Select objects without mouse: FAILED: not in SelectObject
+[FAIL] 04a Translate (X): FAILED: not in ContinuousTransform (state Menu)
+[FAIL] 04b Rotate (Y): FAILED: expected menu 'Main Menu', Unity reports focus ('Translate axis', 'Axis X', 0) state Menu

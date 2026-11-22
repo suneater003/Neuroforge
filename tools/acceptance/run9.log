@@ -1,0 +1,6 @@
+EEG service: mode=headless tick=29.98 Hz send=19.7/s udp=True
+EMG service: mode=headless tick=29.99 Hz send=19.96/s udp=True
+Unity session: C:\Users\User\AppData\LocalLow\DefaultCompany\My project (1)\BCI3DStudio\Sessions\S20261122-125514-D47A
+[FAIL] 99 Stop session recording (writes summary.json): FAILED: could not return to Direct (state Menu)
+
+0/1 acceptance tests passed. Unrecognised pulses retried: 0. Results: d:\programs\major\tools\acceptance\results\acceptance_20261122_185853.json

@@ -1,0 +1,12 @@
+{
+  "session_folder": "C:\\Users\\User\\AppData\\LocalLow\\DefaultCompany\\My project (1)\\BCI3DStudio\\Sessions\\S20261122-125514-D47A",
+  "results": [
+    {
+      "test": "06 Change mesh density",
+      "passed": true,
+      "seconds": 48.4,
+      "evidence": "density changed to High (real topology rebuild, undoable)"
+    }
+  ],
+  "unrecognised_pulses_retried": 0
+}

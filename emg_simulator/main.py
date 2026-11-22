@@ -109,7 +109,22 @@ def run_service(udp_on: bool, mode: str, conn=None, log_path: str = "") -> int:
         SERVICE_CONTROL_PORT,
         status_fn=lambda: build_status(worker, udp_sender, scenario_ctrl, mode),
         commands={"STOP": request_stop, "UDP_ON": udp_sender.start, "UDP_OFF": udp_sender.stop},
+        arg_commands={"SCENARIO": lambda name: set_scenario(name)},
     )
+
+    def set_scenario(name: str) -> bool:
+        from scenarios import SCENARIOS
+        key = name.strip().upper()
+        aliases = {"REST": "RELAXED", "FLEXOR_ACTIVATION": "LIGHT CONTRACTION",
+                   "EXTENSOR_ACTIVATION": "EXTENSOR CONTRACTION", "HAND_CLENCH": "STRONG BOTH",
+                   "DOUBLE_CLENCH": "DOUBLE CLENCH"}
+        key = aliases.get(key, key)
+        if key not in {s.key for s in SCENARIOS}:
+            return False
+        with worker.lock:
+            scenario_ctrl.apply_scenario(key)
+        return True
+
     if not control.acquire():
         msg = (f"[EMG Simulator] Another instance already owns control port {SERVICE_CONTROL_PORT}. "
                "Refusing to start a duplicate UDP stream.")
@@ -364,6 +379,10 @@ def _run_dashboard(args) -> None:
                 gesture_state = snap["gesture_state"]
                 st = snap["stats"]
                 udp_state["active"] = bool(st["udp_active"])
+                ext = snap.get("scenario")
+                if ext and ext != shadow_scen.active_scenario:
+                    shadow_scen.apply_scenario(ext)   # local shadow only (external change)
+                    dashboard._update_scenario_button_states()
                 le = gesture_state.last_event
                 if le is not None and le.timestamp != last_toast_ts:
                     if last_toast_ts is not None:

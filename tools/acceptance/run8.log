@@ -1,0 +1,6 @@
+EEG service: mode=headless tick=29.98 Hz send=19.97/s udp=True
+EMG service: mode=headless tick=29.98 Hz send=20.31/s udp=True
+Unity session: C:\Users\User\AppData\LocalLow\DefaultCompany\My project (1)\BCI3DStudio\Sessions\S20261122-125514-D47A
+[PASS] 08 EEG alpha drives deformation: alpha_norm mean 0.03 -> 1.00 -> 0.23; deform intensity mean 0.10 -> 1.00 -> 0.29
+
+1/1 acceptance tests passed. Unrecognised pulses retried: 0. Results: d:\programs\major\tools\acceptance\results\acceptance_20261122_185714.json

@@ -397,8 +397,8 @@ class MuscleVisualization:
 
         # Telemetry metrics string
         telemetry_str = (
-            f"CH1 Act: {int(flex_act * 100)}% ({ch1_env:.1f}µV)  │  "
-            f"CH2 Act: {int(ext_act * 100)}% ({ch2_env:.1f}µV)  │  "
+            f"CH1 Act: {int(flex_act * 100)}% ({ch1_env:.1f}µV)  |  "
+            f"CH2 Act: {int(ext_act * 100)}% ({ch2_env:.1f}µV)  |  "
             f"State: {current_gesture} ({int(confidence * 100)}%)"
         )
         t_surf = font_sub.render(telemetry_str, True, (160, 210, 180))
@@ -407,7 +407,7 @@ class MuscleVisualization:
         # Position disclaimer on right without overlapping telemetry
         avail_disc_w = rect.right - 12 - (rect.x + 12 + t_surf.get_width() + 14)
         if avail_disc_w > 120:
-            disc_text = "Grouped compartment model" if avail_disc_w < 260 else "Grouped compartment illustration • Simulated surface potentials"
+            disc_text = "Illustrative, not muscle force" if avail_disc_w < 260 else "Illustrative simulated activation • not measured muscle force"
             disc_surf = font_sub.render(disc_text, True, (85, 135, 110))
             surface.blit(disc_surf, (rect.right - disc_surf.get_width() - 12, bottom_y - 2))
 

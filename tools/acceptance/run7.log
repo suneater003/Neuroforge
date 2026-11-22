@@ -1,0 +1,6 @@
+EEG service: mode=headless tick=29.96 Hz send=20.31/s udp=True
+EMG service: mode=headless tick=29.98 Hz send=19.69/s udp=True
+Unity session: C:\Users\User\AppData\LocalLow\DefaultCompany\My project (1)\BCI3DStudio\Sessions\S20261122-125514-D47A
+[FAIL] 08 EEG alpha drives deformation: FAILED: EEG alpha did not raise deformation: alpha_norm mean 0.09 -> 1.00 -> 0.23; deform intensity mean 0.63 -> 0.63 -> 0.63
+
+0/1 acceptance tests passed. Unrecognised pulses retried: 0. Results: D:\programs\major\tools\acceptance\results\acceptance_20261122_185627.json

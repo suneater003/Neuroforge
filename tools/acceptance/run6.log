@@ -1,0 +1,24 @@
+EEG service: mode=headless tick=29.96 Hz send=19.98/s udp=True
+EMG service: mode=headless tick=29.98 Hz send=20.33/s udp=True
+Unity session: C:\Users\User\AppData\LocalLow\DefaultCompany\My project (1)\BCI3DStudio\Sessions\S20261122-125514-D47A
+[PASS] 01 REST produces no commands: 15 s REST: 0 commands, 0 state changes
+[PASS] 02 Create cube/sphere/cylinder hands-free: created+auto-selected Cube_4, Sphere_5, Cylinder_6
+[PASS] 03 Select objects without mouse: browsed next,next,previous; Selected Cylinder_3
+[PASS] 04a Translate (X): Translate Axis X: extensor delta=(+8.75, +0.00, +0.00), flexor delta=(-11.91, +0.00, +0.00) (one undo step per contraction)
+[PASS] 04b Rotate (Y): Rotate Axis Y: extensor delta=(+0.00, +353.79, +0.00), flexor delta=(+0.00, -32.19, +0.00) (one undo step per contraction)
+[PASS] 04c Scale (uniform): Scale Uniform: extensor delta=(+3.15, +3.15, +3.15), flexor delta=(-3.95, -3.95, -3.95) (one undo step per contraction)
+[PASS] 05 Camera orbit / zoom: Orbit: yaw 100->203, dist 7.5->7.5; Zoom: yaw 203->203, dist 7.5->2.5
+  (pulse not recognised - repeating once)
+  (pulse not recognised - repeating once)
+[PASS] 06 Change mesh density: density changed to Low (real topology rebuild, undoable)
+[PASS] 07 Every deformation mode: intensity 0.6, cycled all 7 modes: [1, 2, 3, 4, 5, 6, 0]
+[FAIL] 08 EEG alpha drives deformation: FAILED: EEG alpha did not raise deformation: alpha_norm 0.33 -> 1.00 -> 0.51; deform intensity 0.97 -> 1.00 -> 0.97
+[PASS] 09 Material and glow: colour preset stepped, manual emission 1.00 HDR
+[PASS] 10 EEG beta drives real lighting: beta_norm 0.00->1.00; point light 2.00->5.99; emission 1.00->4.00
+[PASS] 11/12 Navigate, confirm and cancel (undo/redo): undo 'Emission', redo 'Emission'
+[PASS] 13 Save and load: Saved 4 objects to slot 1; Loaded 4/4 objects from slot 1
+[PASS] 15 Export OBJ: Exported 4 object(s) to C:/Users/User/AppData/LocalLow/DefaultCompany/My project (1)\BCI3DStudio\Exports\bci3d_20261122_132341.obj
+[PASS] 17 EEG-only / EMG-only signal loss and recovery: EEG off: state Stale, alpha_norm 0.0000, emg Connected; EMG off mid-motion: state Stale, differential 0.000, eeg Connected; recovered: eeg Connected, emg Connected
+[PASS] 16 Delete with confirmation: default NO cancelled; explicit YES -> Deleted Cylinder_3
+
+16/17 acceptance tests passed. Unrecognised pulses retried: 2. Results: d:\programs\major\tools\acceptance\results\acceptance_20261122_185533.json

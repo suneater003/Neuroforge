@@ -1,0 +1,12 @@
+{
+  "session_folder": "C:\\Users\\User\\AppData\\LocalLow\\DefaultCompany\\My project (1)\\BCI3DStudio\\Sessions\\S20261122-125514-D47A",
+  "results": [
+    {
+      "test": "99 Stop session recording (writes summary.json)",
+      "passed": false,
+      "seconds": 88.0,
+      "evidence": "FAILED: could not return to Direct (state Menu)"
+    }
+  ],
+  "unrecognised_pulses_retried": 0
+}

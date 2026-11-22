@@ -1307,7 +1307,7 @@ class Dashboard:
         y += 18
 
         # Unity Bridge Protocol telemetry
-        unity_info = "Unity Bridge: β -> Speed  │  α -> Emission Glow"
+        unity_info = "Unity Bridge (FORM): α -> Deformation  |  β -> Glow & Light"
         unity_surf = self.font_small.render(unity_info, True, COLOR_TEXT_MUTED)
         self.surface.blit(unity_surf, (x, y))
 

@@ -1,0 +1,18 @@
+{
+  "session_folder": "C:\\Users\\User\\AppData\\LocalLow\\DefaultCompany\\My project (1)\\BCI3DStudio\\Sessions\\S20261122-150606-DF8B",
+  "results": [
+    {
+      "test": "02 Create cube/sphere/cylinder hands-free",
+      "passed": true,
+      "seconds": 35.3,
+      "evidence": "created+auto-selected Cube_1, Sphere_2, Cylinder_3"
+    },
+    {
+      "test": "15 Export OBJ",
+      "passed": true,
+      "seconds": 38.3,
+      "evidence": "Exported 3 object(s) to C:/Users/User/AppData/LocalLow/DefaultCompany/My project (1)\\BCI3DStudio\\Exports\\bci3d_20261122_150722.obj"
+    }
+  ],
+  "unrecognised_pulses_retried": 1
+}

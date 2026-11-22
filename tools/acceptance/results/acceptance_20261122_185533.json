@@ -1,0 +1,108 @@
+{
+  "session_folder": "C:\\Users\\User\\AppData\\LocalLow\\DefaultCompany\\My project (1)\\BCI3DStudio\\Sessions\\S20261122-125514-D47A",
+  "results": [
+    {
+      "test": "01 REST produces no commands",
+      "passed": true,
+      "seconds": 15.0,
+      "evidence": "15 s REST: 0 commands, 0 state changes"
+    },
+    {
+      "test": "02 Create cube/sphere/cylinder hands-free",
+      "passed": true,
+      "seconds": 30.0,
+      "evidence": "created+auto-selected Cube_4, Sphere_5, Cylinder_6"
+    },
+    {
+      "test": "03 Select objects without mouse",
+      "passed": true,
+      "seconds": 16.7,
+      "evidence": "browsed next,next,previous; Selected Cylinder_3"
+    },
+    {
+      "test": "04a Translate (X)",
+      "passed": true,
+      "seconds": 38.0,
+      "evidence": "Translate Axis X: extensor delta=(+8.75, +0.00, +0.00), flexor delta=(-11.91, +0.00, +0.00) (one undo step per contraction)"
+    },
+    {
+      "test": "04b Rotate (Y)",
+      "passed": true,
+      "seconds": 42.4,
+      "evidence": "Rotate Axis Y: extensor delta=(+0.00, +353.79, +0.00), flexor delta=(+0.00, -32.19, +0.00) (one undo step per contraction)"
+    },
+    {
+      "test": "04c Scale (uniform)",
+      "passed": true,
+      "seconds": 42.5,
+      "evidence": "Scale Uniform: extensor delta=(+3.15, +3.15, +3.15), flexor delta=(-3.95, -3.95, -3.95) (one undo step per contraction)"
+    },
+    {
+      "test": "05 Camera orbit / zoom",
+      "passed": true,
+      "seconds": 80.3,
+      "evidence": "Orbit: yaw 100->203, dist 7.5->7.5; Zoom: yaw 203->203, dist 7.5->2.5"
+    },
+    {
+      "test": "06 Change mesh density",
+      "passed": true,
+      "seconds": 63.6,
+      "evidence": "density changed to Low (real topology rebuild, undoable)"
+    },
+    {
+      "test": "07 Every deformation mode",
+      "passed": true,
+      "seconds": 76.2,
+      "evidence": "intensity 0.6, cycled all 7 modes: [1, 2, 3, 4, 5, 6, 0]"
+    },
+    {
+      "test": "08 EEG alpha drives deformation",
+      "passed": false,
+      "seconds": 13.8,
+      "evidence": "FAILED: EEG alpha did not raise deformation: alpha_norm 0.33 -> 1.00 -> 0.51; deform intensity 0.97 -> 1.00 -> 0.97"
+    },
+    {
+      "test": "09 Material and glow",
+      "passed": true,
+      "seconds": 54.6,
+      "evidence": "colour preset stepped, manual emission 1.00 HDR"
+    },
+    {
+      "test": "10 EEG beta drives real lighting",
+      "passed": true,
+      "seconds": 11.5,
+      "evidence": "beta_norm 0.00->1.00; point light 2.00->5.99; emission 1.00->4.00"
+    },
+    {
+      "test": "11/12 Navigate, confirm and cancel (undo/redo)",
+      "passed": true,
+      "seconds": 36.2,
+      "evidence": "undo 'Emission', redo 'Emission'"
+    },
+    {
+      "test": "13 Save and load",
+      "passed": true,
+      "seconds": 64.3,
+      "evidence": "Saved 4 objects to slot 1; Loaded 4/4 objects from slot 1"
+    },
+    {
+      "test": "15 Export OBJ",
+      "passed": true,
+      "seconds": 38.3,
+      "evidence": "Exported 4 object(s) to C:/Users/User/AppData/LocalLow/DefaultCompany/My project (1)\\BCI3DStudio\\Exports\\bci3d_20261122_132341.obj"
+    },
+    {
+      "test": "17 EEG-only / EMG-only signal loss and recovery",
+      "passed": true,
+      "seconds": 53.1,
+      "evidence": "EEG off: state Stale, alpha_norm 0.0000, emg Connected; EMG off mid-motion: state Stale, differential 0.000, eeg Connected; recovered: eeg Connected, emg Connected"
+    },
+    {
+      "test": "16 Delete with confirmation",
+      "passed": true,
+      "seconds": 48.2,
+      "evidence": "default NO cancelled; explicit YES -> Deleted Cylinder_3"
+    }
+  ],
+  "unrecognised_pulses_retried": 2
+}
