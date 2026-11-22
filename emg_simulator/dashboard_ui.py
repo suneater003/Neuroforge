@@ -123,6 +123,10 @@ def get_radial_glow(
     return glow_surf
 
 
+_CARD_SURFACE_CACHE = {}
+_SPECULAR_CACHE = {}
+
+
 def draw_card(
     surface: pygame.Surface,
     rect: pygame.Rect,
@@ -144,9 +148,18 @@ def draw_card(
 
     # A lightly translucent surface lets the atmospheric background remain
     # visible through the card instead of producing a wall of identical green.
-    grad = get_vertical_gradient(rect.width, rect.height, col_top, col_bot, border_radius)
-    grad = grad.copy()
-    grad.set_alpha(max(0, min(255, surface_alpha)))
+    # Performance: the alpha-applied gradient and the specular strip are cached per
+    # geometry/colour instead of being copied/allocated for every card every frame
+    # (profiling showed ~12 ms/frame spent here). Output pixels are identical.
+    alpha = max(0, min(255, surface_alpha))
+    ckey = (rect.width, rect.height, tuple(col_top), tuple(col_bot), border_radius, alpha)
+    grad = _CARD_SURFACE_CACHE.get(ckey)
+    if grad is None:
+        if len(_CARD_SURFACE_CACHE) > 256:
+            _CARD_SURFACE_CACHE.clear()
+        grad = get_vertical_gradient(rect.width, rect.height, col_top, col_bot, border_radius).copy()
+        grad.set_alpha(alpha)
+        _CARD_SURFACE_CACHE[ckey] = grad
     surface.blit(grad, rect.topleft)
     # Borders are structural, not the primary source of illumination.
     border_rgba = (*col_border, 150)
@@ -154,8 +167,12 @@ def draw_card(
 
     # Top specular subtle highlight
     if rect.width > border_radius * 2 and rect.height > 6:
-        specular = pygame.Surface((rect.width - border_radius * 2, 1), pygame.SRCALPHA)
-        specular.fill((255, 236, 208, 24))
+        sw = rect.width - border_radius * 2
+        specular = _SPECULAR_CACHE.get(sw)
+        if specular is None:
+            specular = pygame.Surface((sw, 1), pygame.SRCALPHA)
+            specular.fill((255, 236, 208, 24))
+            _SPECULAR_CACHE[sw] = specular
         surface.blit(specular, (rect.x + border_radius, rect.y + 1))
 
 

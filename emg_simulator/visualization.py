@@ -908,13 +908,14 @@ class Dashboard:
         # Max voltage boundary for scaling
         v_scale = max(10.0, self.voltage_scale_uv)
 
-        for px in range(pw):
-            idx = min(n_samples - 1, px * step)
-            val = signal_data[idx]
-            norm_val = val / v_scale
-            py = mid_y - int(norm_val * (strip_rect.height / 2.0 - 4))
-            py = max(strip_rect.y + 2, min(strip_rect.bottom - 2, py))
-            pts.append((strip_rect.x + px, py))
+        # Vectorised (same sample indices and integer truncation as the former per-pixel loop).
+        if pw > 0 and n_samples > 0:
+            px = np.arange(pw)
+            idx = np.minimum(n_samples - 1, px * step)
+            vals = np.asarray(signal_data, dtype=np.float64)[idx] / v_scale
+            py = mid_y - (vals * (strip_rect.height / 2.0 - 4)).astype(np.int64)
+            py = np.clip(py, strip_rect.y + 2, strip_rect.bottom - 2)
+            pts = np.column_stack((strip_rect.x + px, py)).tolist()
 
         if len(pts) > 1:
             pygame.draw.lines(self.surface, trace_color, False, pts, 1)
@@ -962,15 +963,16 @@ class Dashboard:
         pts_flex_env = []
         pts_ext_env = []
 
-        for px in range(pw):
-            idx = min(n_samples - 1, px * step)
-            # Flexor envelope
-            y_fl = base_y - int((flex_env[idx] / v_scale) * (inner_rect.height - 8))
-            pts_flex_env.append((inner_rect.x + px, max(inner_rect.y + 2, min(base_y, y_fl))))
-
-            # Extensor envelope
-            y_ex = base_y - int((ext_env[idx] / v_scale) * (inner_rect.height - 8))
-            pts_ext_env.append((inner_rect.x + px, max(inner_rect.y + 2, min(base_y, y_ex))))
+        # Vectorised (identical indices/truncation to the former per-pixel loop).
+        if pw > 0 and len(flex_env) and len(ext_env):
+            px = np.arange(pw)
+            idx = np.minimum(min(n_samples, len(flex_env), len(ext_env)) - 1, px * step)
+            xs = inner_rect.x + px
+            gain = (inner_rect.height - 8) / v_scale
+            y_fl = base_y - (np.asarray(flex_env, dtype=np.float64)[idx] * gain).astype(np.int64)
+            y_ex = base_y - (np.asarray(ext_env, dtype=np.float64)[idx] * gain).astype(np.int64)
+            pts_flex_env = np.column_stack((xs, np.clip(y_fl, inner_rect.y + 2, base_y))).tolist()
+            pts_ext_env = np.column_stack((xs, np.clip(y_ex, inner_rect.y + 2, base_y))).tolist()
 
         if len(pts_flex_env) > 1:
             pygame.draw.lines(self.surface, COLOR_CH1_ENV, False, pts_flex_env, 2)

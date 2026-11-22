@@ -332,8 +332,10 @@ class BrainVisualization:
     def _get_scalp_pixel(self, ch_name: str) -> Tuple[int, int]:
         """Convert normalized scalp lead position to pixel coordinate inside the scalp card."""
         s_rect = self.rect_scalp_card
-        f_title = getattr(self, "font_title", pygame.font.SysFont("Segoe UI, Arial", 12))
-        f_tel = getattr(self, "font_telemetry", pygame.font.SysFont("Segoe UI, Arial", 10))
+        # getattr defaults are evaluated eagerly; build fallback fonts only when missing
+        # (previously two SysFont objects were constructed on every call, ~4 ms/frame).
+        f_title = getattr(self, "font_title", None) or pygame.font.SysFont("Segoe UI, Arial", 12)
+        f_tel = getattr(self, "font_telemetry", None) or pygame.font.SysFont("Segoe UI, Arial", 10)
 
         header_h = 7 + f_title.get_height() + 8
         line_spacing = max(15, int(f_tel.get_height() + 4))

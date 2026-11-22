@@ -304,11 +304,16 @@ class SyntheticEMGSource(EMGSource):
             # Double-clench cyclic state machine (Pulse 1 -> Gap -> Pulse 2 -> Rest)
             if self.is_double_clench_cycle:
                 cycle_phase = (self._time % self.double_clench_period_sec)
-                # Pulse 1: 0.0s - 0.22s (~220 ms)
-                # Release gap: 0.22s - 0.38s (~160 ms)
-                # Pulse 2: 0.38s - 0.60s (~220 ms)
-                # Rest: 0.60s - 3.20s (~2.6 s)
-                if (0.0 <= cycle_phase < 0.22) or (0.38 <= cycle_phase < 0.60):
+                # Pulse timing is matched to the measurement chain rather than the classifier
+                # being loosened: activation smoothing (tau ~125 ms) + 150 ms envelope window +
+                # 100 ms minimum-duration confirmation. The former 220 ms pulses peaked at a
+                # measured activation of ~0.35-0.40 and never sustained the 0.35 ON threshold
+                # for 100 ms, so no DOUBLE_CLENCH was ever produced (Phase 1.5 evidence).
+                # Pulse 1: 0.00s - 0.45s (450 ms)
+                # Release gap: 0.45s - 0.75s (300 ms; measured activation falls below OFF 0.20)
+                # Pulse 2: 0.75s - 1.20s (450 ms; confirmed well inside the 700 ms window)
+                # Rest: 1.20s - 3.20s (2.0 s)
+                if (0.0 <= cycle_phase < 0.45) or (0.75 <= cycle_phase < 1.20):
                     self.target_activation[0] = 0.85
                     self.target_activation[1] = 0.82
                 else:

@@ -89,6 +89,8 @@ REFERENCE_MAX_RMS_UV: float = 220.0
 UDP_HOST: str = "127.0.0.1"
 UDP_PORT: int = 5006  # Distinct port from EEG (5005) to avoid port collision
 UDP_TRANSMIT_RATE_HZ: int = 20  # 20 packets/sec for smooth network consumption
+SERVICE_CONTROL_PORT: int = 5016  # Localhost TCP: single-instance guard + STATUS/UDP_ON/UDP_OFF/STOP control
+RENDER_FPS_DEFAULT: int = 60     # Dashboard render cap; acquisition/DSP/UDP run on their own thread
 
 # ==============================================================================
 # 5. USER INTERFACE & RENDERING THEME (DARK LABORATORY AESTHETIC)

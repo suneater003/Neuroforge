@@ -20,7 +20,8 @@ class UDPSender:
         self.host = host
         self.port = port
         self.interval_sec = 1.0 / rate_hz
-        self._last_send_time = 0.0
+        # Monotonic deadline scheduler: see send_features().
+        self._next_send_due = 0.0
 
         self._lock = threading.Lock()
         self._socket: Optional[socket.socket] = None
@@ -31,11 +32,14 @@ class UDPSender:
         self.bytes_sent: int = 0
         self.send_errors: int = 0
         self.socket_errors: int = 0
+        self.consecutive_errors: int = 0
         self.last_error: str = ""
         self.last_successful_send_time: float = 0.0
         self.current_packet_rate: float = 0.0
-        self._rate_window_start = time.time()
+        self._rate_window_start = time.perf_counter()
         self._rate_counter: int = 0
+
+    MAX_CONSECUTIVE_ERRORS = 25
 
     def start(self) -> bool:
         """Initialize non-blocking UDP socket and start streaming."""
@@ -51,14 +55,23 @@ class UDPSender:
                 self.bytes_sent = 0
                 self.send_errors = 0
                 self.socket_errors = 0
+                self.consecutive_errors = 0
                 self.last_error = ""
                 self.last_successful_send_time = 0.0
-                self._rate_window_start = time.time()
+                self.current_packet_rate = 0.0
+                self._next_send_due = 0.0
+                self._rate_window_start = time.perf_counter()
                 self._rate_counter = 0
                 return True
             except Exception as e:
                 print(f"[UDPSender] Error initializing UDP socket: {e}")
+                self.last_error = str(e)
                 self._active = False
+                if self._socket is not None:
+                    try:
+                        self._socket.close()
+                    except OSError:
+                        pass
                 self._socket = None
                 return False
 
@@ -66,6 +79,7 @@ class UDPSender:
         """Stop streaming and release socket resources cleanly."""
         with self._lock:
             self._active = False
+            self.current_packet_rate = 0.0
             if self._socket is not None:
                 try:
                     self._socket.close()
@@ -105,15 +119,14 @@ class UDPSender:
           "signal_valid": bool
         }
         """
-        now = time.time()
         # A confirmed gesture event appears on exactly one classifier tick and is never
-        # repeated, so a packet carrying one must bypass the rate limiter; otherwise the
+        # repeated, so a packet carrying one must bypass the scheduler; otherwise the
         # event is silently lost and Unity never receives the discrete command.
-        rate_limited = (now - self._last_send_time) < self.interval_sec
-        if not self._active or (rate_limited and new_event is None):
+        now_m = time.perf_counter()
+        due = now_m >= self._next_send_due
+        if not self._active or (not due and new_event is None):
             return False
-
-        self._last_send_time = now
+        now = time.time()
 
         # Create structured packet (Schema v2)
         packet = EMGPacket.create_live(
@@ -130,26 +143,41 @@ class UDPSender:
         with self._lock:
             if not self._active or self._socket is None:
                 return False
+            if due:
+                # Deadline advances by exactly one interval (true 20 Hz average from
+                # 30 Hz calls); re-base when more than one interval late (no bursts).
+                if now_m - self._next_send_due > self.interval_sec:
+                    self._next_send_due = now_m + self.interval_sec
+                else:
+                    self._next_send_due += self.interval_sec
             try:
                 self._socket.sendto(payload_bytes, (self.host, self.port))
+                self.consecutive_errors = 0
                 self.packets_sent += 1
                 self.bytes_sent += len(payload_bytes)
                 self._rate_counter += 1
                 self.last_successful_send_time = now
 
-                # Update live transmission rate calculation
-                dt_rate = now - self._rate_window_start
+                dt_rate = now_m - self._rate_window_start
                 if dt_rate >= 1.0:
                     self.current_packet_rate = self._rate_counter / dt_rate
                     self._rate_counter = 0
-                    self._rate_window_start = now
-
+                    self._rate_window_start = now_m
                 return True
-            except (BlockingIOError, socket.error) as err:
-                # Normal non-blocking socket buffer condition
+            except OSError as err:
+                # Includes BlockingIOError (full non-blocking buffer).
                 self.send_errors += 1
                 self.socket_errors += 1
+                self.consecutive_errors += 1
                 self.last_error = str(err)
+                if self.consecutive_errors >= self.MAX_CONSECUTIVE_ERRORS:
+                    self._active = False
+                    self.current_packet_rate = 0.0
+                    try:
+                        self._socket.close()
+                    except OSError:
+                        pass
+                    self._socket = None
                 return False
             except Exception as err:
                 self.send_errors += 1

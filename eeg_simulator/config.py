@@ -85,6 +85,8 @@ VOLTAGE_SCALE_UV: float = 50.0  # nominal ±50 µV full scale per channel strip
 UDP_HOST: str = "127.0.0.1"
 UDP_PORT: int = 5005
 UDP_TRANSMIT_RATE_HZ: int = 20  # 20 packets/sec for smooth network consumption
+SERVICE_CONTROL_PORT: int = 5015  # Localhost TCP: single-instance guard + STATUS/UDP_ON/UDP_OFF/STOP control
+RENDER_FPS_DEFAULT: int = 60     # Dashboard render cap; acquisition/DSP/UDP run on their own thread
 
 # ==============================================================================
 # 5. USER INTERFACE & RENDERING THEME (TRUE BLACK & ORANGE GLASSMORPHISM)
