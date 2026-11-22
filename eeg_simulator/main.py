@@ -141,13 +141,19 @@ def run_service(udp_on: bool, mode: str, conn=None, log_path: str = "", acq_enab
         udp_sender.start()
 
     publisher = None
+    # Acknowledgement counter: number of dashboard call/set commands applied to the real
+    # objects. Read before the scenario/params below, so a snapshot carrying cmd_seq >= N
+    # reflects at least the first N commands (the dashboard never shows APPLIED otherwise).
+    cmd_seq = [0]
     if conn is not None:
         def get_snapshot():
             snap = worker.snapshot()
             if snap is None:
                 return worker.ticks, None
             payload = dict(snap)
+            payload["cmd_seq"] = cmd_seq[0]
             payload["scenario"] = scenario_ctrl.current_scenario
+            payload["custom_params"] = dict(scenario_ctrl.get_custom_parameters())
             payload["stats"] = {
                 "samples_generated": worker.samples_generated, "ticks": worker.ticks,
                 "tick_rate_hz": worker.tick_rate_hz,
@@ -185,6 +191,7 @@ def run_service(udp_on: bool, mode: str, conn=None, log_path: str = "", acq_enab
                         else:
                             with worker.lock:
                                 apply_command(cmd, targets)
+                            cmd_seq[0] += 1
                 except (EOFError, BrokenPipeError, OSError):
                     print("[EEG Simulator] Dashboard connection closed; stopping pipeline.")
                     running[0] = False
@@ -242,9 +249,13 @@ def _run_dashboard(args) -> None:
     proc.start()
     child_conn.close()
 
+    sent_seq = [0]   # call/set commands forwarded to the pipeline (matched by its cmd_seq)
+
     def send(cmd):
         try:
             parent_conn.send(cmd)
+            if cmd[0] in ("call", "set"):
+                sent_seq[0] += 1
         except (BrokenPipeError, OSError):
             pass
 
@@ -277,6 +288,7 @@ def _run_dashboard(args) -> None:
     scen_proxy = MirrorProxy(shadow_scen, "scen", send, children={"source": source_proxy})
     tracker = PerformanceTracker()
     dashboard = Dashboard(screen, scen_proxy)
+    dashboard.sent_seq = lambda: sent_seq[0]
 
     def toggle_udp_stream() -> None:
         send(("udp", not bool(snap["stats"]["udp_active"])))
@@ -343,8 +355,11 @@ def _run_dashboard(args) -> None:
                 send(("acq", acq_now))
 
             ext = snap.get("scenario")
-            if ext and ext != shadow_scen.current_scenario:
+            # Re-sync the shadow only once the pipeline has applied every forwarded command;
+            # an older snapshot must not revert a selection that is still in flight.
+            if ext and ext != shadow_scen.current_scenario and snap.get("cmd_seq", 0) >= sent_seq[0]:
                 shadow_scen.apply_scenario(ext)   # local shadow only (change came from the pipeline)
+            dashboard.pipeline_feedback(ext, snap.get("cmd_seq", 0), snap.get("custom_params"))
             try:
                 st = snap["stats"]
                 metrics = snap["metrics"]

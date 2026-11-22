@@ -1,0 +1,1085 @@
+{
+  "sim": "emg",
+  "scenarios": [
+    {
+      "scenario": "RELAXED",
+      "input": "mouse",
+      "state_right_after_input": "SELECTED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 141,
+      "tracker_source": "mouse",
+      "status_sequence": [
+        "APPLYING",
+        "WAITING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 0.77,
+      "observed": "Gesture REST · quality VALID",
+      "detail": "Matches the expected classifier output.",
+      "expected": "REST",
+      "gesture": "REST",
+      "confidence_pct": 92,
+      "flexor_pct": 3,
+      "extensor_pct": 3,
+      "last_event": null,
+      "quality": "VALID"
+    },
+    {
+      "scenario": "LIGHT CONTRACTION",
+      "input": "mouse",
+      "state_right_after_input": "SELECTED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 188,
+      "tracker_source": "mouse",
+      "status_sequence": [
+        "WAITING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 2.05,
+      "observed": "Gesture FLEXOR_ACTIVATION · FLEXOR_ACTIVATION confirmed (73 %)",
+      "detail": "Matches the expected classifier output.",
+      "expected": "FLEXOR_ACTIVATION",
+      "gesture": "FLEXOR_ACTIVATION",
+      "confidence_pct": 73,
+      "flexor_pct": 45,
+      "extensor_pct": 4,
+      "last_event": "FLEXOR_ACTIVATION",
+      "quality": "VALID"
+    },
+    {
+      "scenario": "RELAXED",
+      "input": "mouse",
+      "state_right_after_input": "SELECTED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 94,
+      "tracker_source": "mouse",
+      "status_sequence": [
+        "APPLYING",
+        "WAITING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 0.72,
+      "observed": "Gesture REST · quality VALID",
+      "detail": "Matches the expected classifier output.",
+      "expected": "REST",
+      "gesture": "REST",
+      "confidence_pct": 92,
+      "flexor_pct": 3,
+      "extensor_pct": 3,
+      "last_event": null,
+      "quality": "VALID",
+      "note": "return to RELAXED after LIGHT CONTRACTION"
+    },
+    {
+      "scenario": "EXTENSOR CONTRACTION",
+      "input": "keyboard",
+      "state_right_after_input": "SELECTED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 109,
+      "tracker_source": "keyboard",
+      "status_sequence": [
+        "APPLYING",
+        "WAITING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 1.55,
+      "observed": "Gesture EXTENSOR_ACTIVATION · EXTENSOR_ACTIVATION confirmed (72 %)",
+      "detail": "Matches the expected classifier output.",
+      "expected": "EXTENSOR_ACTIVATION",
+      "gesture": "EXTENSOR_ACTIVATION",
+      "confidence_pct": 72,
+      "flexor_pct": 4,
+      "extensor_pct": 46,
+      "last_event": "EXTENSOR_ACTIVATION",
+      "quality": "VALID"
+    },
+    {
+      "scenario": "RELAXED",
+      "input": "keyboard",
+      "state_right_after_input": "SELECTED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 78,
+      "tracker_source": "keyboard",
+      "status_sequence": [
+        "APPLYING",
+        "WAITING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 0.69,
+      "observed": "Gesture REST · quality VALID",
+      "detail": "Matches the expected classifier output.",
+      "expected": "REST",
+      "gesture": "REST",
+      "confidence_pct": 89,
+      "flexor_pct": 4,
+      "extensor_pct": 3,
+      "last_event": null,
+      "quality": "VALID",
+      "note": "return to RELAXED after EXTENSOR CONTRACTION"
+    },
+    {
+      "scenario": "STRONG BOTH",
+      "input": "external",
+      "state_right_after_input": "APPLIED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 78,
+      "tracker_source": "external",
+      "status_sequence": [
+        "PASS",
+        "WAITING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 0.69,
+      "observed": "Gesture HAND_CLENCH · HAND_CLENCH confirmed (73 %)",
+      "detail": "Matches the expected classifier output.",
+      "expected": "HAND_CLENCH",
+      "gesture": "HAND_CLENCH",
+      "confidence_pct": 73,
+      "flexor_pct": 60,
+      "extensor_pct": 67,
+      "last_event": "HAND_CLENCH",
+      "quality": "VALID"
+    },
+    {
+      "scenario": "RELAXED",
+      "input": "mouse",
+      "state_right_after_input": "SELECTED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 141,
+      "tracker_source": "mouse",
+      "status_sequence": [
+        "APPLYING",
+        "WAITING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 0.75,
+      "observed": "Gesture REST · quality VALID",
+      "detail": "Matches the expected classifier output.",
+      "expected": "REST",
+      "gesture": "REST",
+      "confidence_pct": 90,
+      "flexor_pct": 4,
+      "extensor_pct": 4,
+      "last_event": null,
+      "quality": "VALID",
+      "note": "return to RELAXED after STRONG BOTH"
+    },
+    {
+      "scenario": "SUSTAINED CONTRACTION",
+      "input": "mouse",
+      "state_right_after_input": "SELECTED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 140,
+      "tracker_source": "mouse",
+      "status_sequence": [
+        "APPLYING",
+        "WAITING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 0.75,
+      "observed": "Gesture HAND_CLENCH · HAND_CLENCH confirmed (81 %)",
+      "detail": "Matches the expected classifier output.",
+      "expected": "HAND_CLENCH (one event)",
+      "gesture": "HAND_CLENCH",
+      "confidence_pct": 81,
+      "flexor_pct": 57,
+      "extensor_pct": 52,
+      "last_event": "HAND_CLENCH",
+      "quality": "VALID"
+    },
+    {
+      "scenario": "RELAXED",
+      "input": "keyboard",
+      "state_right_after_input": "SELECTED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 109,
+      "tracker_source": "keyboard",
+      "status_sequence": [
+        "APPLYING",
+        "WAITING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 0.73,
+      "observed": "Gesture REST · quality VALID",
+      "detail": "Matches the expected classifier output.",
+      "expected": "REST",
+      "gesture": "REST",
+      "confidence_pct": 91,
+      "flexor_pct": 2,
+      "extensor_pct": 4,
+      "last_event": null,
+      "quality": "VALID",
+      "note": "return to RELAXED after SUSTAINED CONTRACTION"
+    },
+    {
+      "scenario": "INTERMITTENT CONTRACTION",
+      "input": "keyboard",
+      "state_right_after_input": "SELECTED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 63,
+      "tracker_source": "keyboard",
+      "status_sequence": [
+        "APPLYING",
+        "WAITING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 3.02,
+      "observed": "2 × FLEXOR_ACTIVATION since the change · gesture FLEXOR_ACTIVATION",
+      "detail": "Matches the expected classifier output.",
+      "expected": "repeated FLEXOR_ACTIVATION",
+      "gesture": "FLEXOR_ACTIVATION",
+      "confidence_pct": 71,
+      "flexor_pct": 61,
+      "extensor_pct": 6,
+      "last_event": "FLEXOR_ACTIVATION",
+      "quality": "VALID"
+    },
+    {
+      "scenario": "RELAXED",
+      "input": "mouse",
+      "state_right_after_input": "SELECTED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 94,
+      "tracker_source": "mouse",
+      "status_sequence": [
+        "APPLYING",
+        "WAITING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 0.72,
+      "observed": "Gesture REST · quality VALID",
+      "detail": "Matches the expected classifier output.",
+      "expected": "REST",
+      "gesture": "REST",
+      "confidence_pct": 92,
+      "flexor_pct": 3,
+      "extensor_pct": 3,
+      "last_event": null,
+      "quality": "VALID",
+      "note": "return to RELAXED after INTERMITTENT CONTRACTION"
+    },
+    {
+      "scenario": "DOUBLE CLENCH",
+      "input": "external",
+      "state_right_after_input": "APPLIED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 78,
+      "tracker_source": "external",
+      "status_sequence": [
+        "PASS",
+        "WAITING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 4.24,
+      "observed": "Gesture REST · DOUBLE_CLENCH confirmed (68 %)",
+      "detail": "Matches the expected classifier output.",
+      "expected": "HAND_CLENCH then DOUBLE_CLENCH",
+      "gesture": "REST",
+      "confidence_pct": 90,
+      "flexor_pct": 4,
+      "extensor_pct": 3,
+      "last_event": "DOUBLE_CLENCH",
+      "quality": "VALID"
+    },
+    {
+      "scenario": "RELAXED",
+      "input": "keyboard",
+      "state_right_after_input": "SELECTED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 62,
+      "tracker_source": "keyboard",
+      "status_sequence": [
+        "APPLYING",
+        "WAITING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 0.67,
+      "observed": "Gesture REST · quality VALID",
+      "detail": "Matches the expected classifier output.",
+      "expected": "REST",
+      "gesture": "REST",
+      "confidence_pct": 92,
+      "flexor_pct": 3,
+      "extensor_pct": 3,
+      "last_event": null,
+      "quality": "VALID",
+      "note": "return to RELAXED after DOUBLE CLENCH"
+    },
+    {
+      "scenario": "FATIGUE-LIKE SIMULATION",
+      "input": "mouse",
+      "state_right_after_input": "SELECTED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 94,
+      "tracker_source": "mouse",
+      "status_sequence": [
+        "APPLYING",
+        "WAITING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 0.86,
+      "observed": "Gesture HAND_CLENCH · HAND_CLENCH confirmed (68 %)",
+      "detail": "Matches the expected classifier output.",
+      "expected": "HAND_CLENCH, falling MDF",
+      "gesture": "HAND_CLENCH",
+      "confidence_pct": 68,
+      "flexor_pct": 50,
+      "extensor_pct": 38,
+      "last_event": "HAND_CLENCH",
+      "quality": "VALID"
+    },
+    {
+      "scenario": "RELAXED",
+      "input": "mouse",
+      "state_right_after_input": "SELECTED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 109,
+      "tracker_source": "mouse",
+      "status_sequence": [
+        "APPLYING",
+        "WAITING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 0.73,
+      "observed": "Gesture REST · quality VALID",
+      "detail": "Matches the expected classifier output.",
+      "expected": "REST",
+      "gesture": "REST",
+      "confidence_pct": 90,
+      "flexor_pct": 3,
+      "extensor_pct": 4,
+      "last_event": null,
+      "quality": "VALID",
+      "note": "return to RELAXED after FATIGUE-LIKE SIMULATION"
+    },
+    {
+      "scenario": "MOTION ARTIFACT",
+      "input": "keyboard",
+      "state_right_after_input": "SELECTED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 63,
+      "tracker_source": "keyboard",
+      "status_sequence": [
+        "APPLYING",
+        "WAITING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 0.66,
+      "observed": "Quality DEGRADED (CH2: out-of-band residual ratio 0.82 (limit 0.50)) · gesture REST",
+      "detail": "Matches the expected classifier output.",
+      "expected": "REST · quality DEGRADED",
+      "gesture": "REST",
+      "confidence_pct": 79,
+      "flexor_pct": 8,
+      "extensor_pct": 6,
+      "last_event": null,
+      "quality": "DEGRADED"
+    },
+    {
+      "scenario": "RELAXED",
+      "input": "keyboard",
+      "state_right_after_input": "SELECTED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 93,
+      "tracker_source": "keyboard",
+      "status_sequence": [
+        "APPLYING",
+        "WAITING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 0.72,
+      "observed": "Gesture REST · quality VALID",
+      "detail": "Matches the expected classifier output.",
+      "expected": "REST",
+      "gesture": "REST",
+      "confidence_pct": 92,
+      "flexor_pct": 3,
+      "extensor_pct": 3,
+      "last_event": null,
+      "quality": "VALID",
+      "note": "return to RELAXED after MOTION ARTIFACT"
+    },
+    {
+      "scenario": "50 Hz MAINS INTERFERENCE",
+      "input": "external",
+      "state_right_after_input": "APPLIED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 109,
+      "tracker_source": "external",
+      "status_sequence": [
+        "PASS",
+        "WAITING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 0.72,
+      "observed": "Quality DEGRADED (CH2: out-of-band residual ratio 0.79 (limit 0.50)) · gesture REST",
+      "detail": "Matches the expected classifier output.",
+      "expected": "REST · quality DEGRADED",
+      "gesture": "REST",
+      "confidence_pct": 81,
+      "flexor_pct": 7,
+      "extensor_pct": 7,
+      "last_event": null,
+      "quality": "DEGRADED"
+    },
+    {
+      "scenario": "RELAXED",
+      "input": "mouse",
+      "state_right_after_input": "SELECTED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 141,
+      "tracker_source": "mouse",
+      "status_sequence": [
+        "APPLYING",
+        "WAITING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 0.77,
+      "observed": "Gesture REST · quality VALID",
+      "detail": "Matches the expected classifier output.",
+      "expected": "REST",
+      "gesture": "REST",
+      "confidence_pct": 90,
+      "flexor_pct": 4,
+      "extensor_pct": 3,
+      "last_event": null,
+      "quality": "VALID",
+      "note": "return to RELAXED after 50 Hz MAINS INTERFERENCE"
+    },
+    {
+      "scenario": "POOR ELECTRODE CONTACT",
+      "input": "mouse",
+      "state_right_after_input": "SELECTED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 125,
+      "tracker_source": "mouse",
+      "status_sequence": [
+        "APPLYING",
+        "WAITING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 0.83,
+      "observed": "Quality DEGRADED (CH2: out-of-band residual ratio 0.56 (limit 0.50)) · gesture REST",
+      "detail": "Matches the expected classifier output.",
+      "expected": "REST · quality DEGRADED",
+      "gesture": "REST",
+      "confidence_pct": 66,
+      "flexor_pct": 11,
+      "extensor_pct": 13,
+      "last_event": null,
+      "quality": "DEGRADED"
+    },
+    {
+      "scenario": "RELAXED",
+      "input": "keyboard",
+      "state_right_after_input": "SELECTED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 94,
+      "tracker_source": "keyboard",
+      "status_sequence": [
+        "APPLYING",
+        "WAITING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 0.72,
+      "observed": "Gesture REST · quality VALID",
+      "detail": "Matches the expected classifier output.",
+      "expected": "REST",
+      "gesture": "REST",
+      "confidence_pct": 92,
+      "flexor_pct": 2,
+      "extensor_pct": 3,
+      "last_event": null,
+      "quality": "VALID",
+      "note": "return to RELAXED after POOR ELECTRODE CONTACT"
+    },
+    {
+      "scenario": "SIGNAL LOSS",
+      "input": "keyboard",
+      "state_right_after_input": "SELECTED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 109,
+      "tracker_source": "keyboard",
+      "status_sequence": [
+        "APPLYING",
+        "WAITING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 0.72,
+      "observed": "Quality INVALID (signal flagged invalid (lead off / signal loss)) · gesture UNKNOWN",
+      "detail": "Matches the expected classifier output.",
+      "expected": "UNKNOWN · quality INVALID",
+      "gesture": "UNKNOWN",
+      "confidence_pct": 0,
+      "flexor_pct": 0,
+      "extensor_pct": 0,
+      "last_event": null,
+      "quality": "INVALID"
+    },
+    {
+      "scenario": "RELAXED",
+      "input": "mouse",
+      "state_right_after_input": "SELECTED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 94,
+      "tracker_source": "mouse",
+      "status_sequence": [
+        "APPLYING",
+        "WAITING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 0.72,
+      "observed": "Gesture REST · quality VALID",
+      "detail": "Matches the expected classifier output.",
+      "expected": "REST",
+      "gesture": "REST",
+      "confidence_pct": 93,
+      "flexor_pct": 3,
+      "extensor_pct": 2,
+      "last_event": null,
+      "quality": "VALID",
+      "note": "return to RELAXED after SIGNAL LOSS"
+    },
+    {
+      "scenario": "CUSTOM",
+      "input": "external",
+      "state_right_after_input": "APPLIED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 62,
+      "tracker_source": "external",
+      "status_sequence": [
+        "PASS",
+        "OBSERVED"
+      ],
+      "final_status": "OBSERVED",
+      "time_to_final_s": 0.06,
+      "observed": "Gesture REST · no confirmed event since the change",
+      "detail": "No fixed expectation for custom levels; observed output only.",
+      "expected": "depends on the custom levels",
+      "gesture": "REST",
+      "confidence_pct": 91,
+      "flexor_pct": 3,
+      "extensor_pct": 3,
+      "last_event": null,
+      "quality": "VALID"
+    },
+    {
+      "scenario": "RELAXED",
+      "input": "keyboard",
+      "state_right_after_input": "SELECTED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 63,
+      "tracker_source": "keyboard",
+      "status_sequence": [
+        "APPLYING",
+        "WAITING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 0.67,
+      "observed": "Gesture REST · quality VALID",
+      "detail": "Matches the expected classifier output.",
+      "expected": "REST",
+      "gesture": "REST",
+      "confidence_pct": 92,
+      "flexor_pct": 2,
+      "extensor_pct": 3,
+      "last_event": null,
+      "quality": "VALID",
+      "note": "return to RELAXED after CUSTOM"
+    }
+  ],
+  "checks": {
+    "signal_loss_then_recovery": {
+      "signal_loss": [
+        "PASS",
+        "INVALID"
+      ],
+      "recovery": [
+        "PASS",
+        "VALID"
+      ],
+      "ok": true
+    },
+    "stalled_pipeline_timeout": {
+      "applied_while_stalled": false,
+      "state_after_2_6s": "TIMEOUT",
+      "error_toast": true,
+      "state_after_resume": "APPLIED",
+      "ok": true
+    },
+    "custom_controls": [
+      {
+        "param": "ch1",
+        "immediate_state": "APPLYING",
+        "text": "CH1 flexor activation 70%",
+        "state": "APPLIED",
+        "changed": [
+          "ch1"
+        ],
+        "ok": true,
+        "scenario": "CUSTOM",
+        "scenario_state": "APPLIED"
+      },
+      {
+        "param": "ch2",
+        "immediate_state": "APPLYING",
+        "text": "CH2 extensor activation 70%",
+        "state": "APPLIED",
+        "changed": [
+          "ch2"
+        ],
+        "ok": true,
+        "scenario": "CUSTOM",
+        "scenario_state": "APPLIED"
+      },
+      {
+        "param": "noise",
+        "immediate_state": "APPLYING",
+        "text": "Noise floor 14.1 µV",
+        "state": "APPLIED",
+        "changed": [
+          "noise"
+        ],
+        "ok": true,
+        "scenario": "CUSTOM",
+        "scenario_state": "APPLIED"
+      },
+      {
+        "param": "mains",
+        "immediate_state": "APPLYING",
+        "text": "50 Hz mains 55.8 µV",
+        "state": "APPLIED",
+        "changed": [
+          "mains"
+        ],
+        "ok": true,
+        "scenario": "CUSTOM",
+        "scenario_state": "APPLIED"
+      },
+      {
+        "param": "artifact",
+        "immediate_state": "APPLYING",
+        "text": "Motion artifact 1.40 ×",
+        "state": "APPLIED",
+        "changed": [
+          "artifact"
+        ],
+        "ok": true,
+        "scenario": "CUSTOM",
+        "scenario_state": "APPLIED"
+      },
+      {
+        "param": "scale",
+        "immediate_state": "LOCAL",
+        "text": "Oscilloscope range 450 µV",
+        "state": "LOCAL",
+        "changed": null,
+        "ok": true,
+        "scenario": "CUSTOM",
+        "scenario_state": "APPLIED"
+      }
+    ]
+  },
+  "custom_live": {
+    "status": "OBSERVED",
+    "observed": "Gesture HAND_CLENCH · last event HAND_CLENCH (74 %)"
+  },
+  "violations": [],
+  "toasts": [
+    {
+      "t": 1795366179.69,
+      "msg": "SCENARIO APPLIED: RELAXED",
+      "kind": "success"
+    },
+    {
+      "t": 1795366180.75,
+      "msg": "SCENARIO SELECTED: RELAXED — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795366180.82,
+      "msg": "SCENARIO APPLIED: RELAXED",
+      "kind": "success"
+    },
+    {
+      "t": 1795366183.12,
+      "msg": "SCENARIO SELECTED: LIGHT CONTRACTION — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795366183.23,
+      "msg": "SCENARIO APPLIED: LIGHT CONTRACTION",
+      "kind": "success"
+    },
+    {
+      "t": 1795366186.73,
+      "msg": "SCENARIO SELECTED: RELAXED — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795366186.77,
+      "msg": "SCENARIO APPLIED: RELAXED",
+      "kind": "success"
+    },
+    {
+      "t": 1795366188.98,
+      "msg": "SCENARIO SELECTED: EXTENSOR CONTRACTION — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795366189.05,
+      "msg": "SCENARIO APPLIED: EXTENSOR CONTRACTION",
+      "kind": "success"
+    },
+    {
+      "t": 1795366192.12,
+      "msg": "SCENARIO SELECTED: RELAXED — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795366192.17,
+      "msg": "SCENARIO APPLIED: RELAXED",
+      "kind": "success"
+    },
+    {
+      "t": 1795366194.37,
+      "msg": "SCENARIO APPLIED (external): STRONG BOTH",
+      "kind": "success"
+    },
+    {
+      "t": 1795366196.63,
+      "msg": "SCENARIO SELECTED: RELAXED — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795366196.7,
+      "msg": "SCENARIO APPLIED: RELAXED",
+      "kind": "success"
+    },
+    {
+      "t": 1795366198.9,
+      "msg": "SCENARIO SELECTED: SUSTAINED CONTRACTION — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795366198.96,
+      "msg": "SCENARIO APPLIED: SUSTAINED CONTRACTION",
+      "kind": "success"
+    },
+    {
+      "t": 1795366201.19,
+      "msg": "SCENARIO SELECTED: RELAXED — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795366201.26,
+      "msg": "SCENARIO APPLIED: RELAXED",
+      "kind": "success"
+    },
+    {
+      "t": 1795366203.46,
+      "msg": "SCENARIO SELECTED: INTERMITTENT CONTRACTION — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795366203.51,
+      "msg": "SCENARIO APPLIED: INTERMITTENT CONTRACTION",
+      "kind": "success"
+    },
+    {
+      "t": 1795366208.1,
+      "msg": "SCENARIO SELECTED: RELAXED — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795366208.12,
+      "msg": "SCENARIO APPLIED: RELAXED",
+      "kind": "success"
+    },
+    {
+      "t": 1795366210.35,
+      "msg": "SCENARIO APPLIED (external): DOUBLE CLENCH",
+      "kind": "success"
+    },
+    {
+      "t": 1795366216.1,
+      "msg": "SCENARIO SELECTED: RELAXED — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795366216.14,
+      "msg": "SCENARIO APPLIED: RELAXED",
+      "kind": "success"
+    },
+    {
+      "t": 1795366218.33,
+      "msg": "SCENARIO SELECTED: FATIGUE-LIKE SIMULATION — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795366218.35,
+      "msg": "SCENARIO APPLIED: FATIGUE-LIKE SIMULATION",
+      "kind": "success"
+    },
+    {
+      "t": 1795366220.77,
+      "msg": "SCENARIO SELECTED: RELAXED — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795366220.82,
+      "msg": "SCENARIO APPLIED: RELAXED",
+      "kind": "success"
+    },
+    {
+      "t": 1795366223.04,
+      "msg": "SCENARIO SELECTED: MOTION ARTIFACT — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795366223.09,
+      "msg": "SCENARIO APPLIED: MOTION ARTIFACT",
+      "kind": "success"
+    },
+    {
+      "t": 1795366225.28,
+      "msg": "SCENARIO SELECTED: RELAXED — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795366225.34,
+      "msg": "SCENARIO APPLIED: RELAXED",
+      "kind": "success"
+    },
+    {
+      "t": 1795366227.59,
+      "msg": "SCENARIO APPLIED (external): 50 Hz MAINS INTERFERENCE",
+      "kind": "success"
+    },
+    {
+      "t": 1795366229.86,
+      "msg": "SCENARIO SELECTED: RELAXED — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795366229.93,
+      "msg": "SCENARIO APPLIED: RELAXED",
+      "kind": "success"
+    },
+    {
+      "t": 1795366232.13,
+      "msg": "SCENARIO SELECTED: POOR ELECTRODE CONTACT — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795366232.19,
+      "msg": "SCENARIO APPLIED: POOR ELECTRODE CONTACT",
+      "kind": "success"
+    },
+    {
+      "t": 1795366234.5,
+      "msg": "SCENARIO SELECTED: RELAXED — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795366234.56,
+      "msg": "SCENARIO APPLIED: RELAXED",
+      "kind": "success"
+    },
+    {
+      "t": 1795366236.77,
+      "msg": "SCENARIO SELECTED: SIGNAL LOSS — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795366236.83,
+      "msg": "SCENARIO APPLIED: SIGNAL LOSS",
+      "kind": "success"
+    },
+    {
+      "t": 1795366239.1,
+      "msg": "SCENARIO SELECTED: RELAXED — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795366239.14,
+      "msg": "SCENARIO APPLIED: RELAXED",
+      "kind": "success"
+    },
+    {
+      "t": 1795366241.34,
+      "msg": "SCENARIO APPLIED (external): CUSTOM",
+      "kind": "success"
+    },
+    {
+      "t": 1795366242.96,
+      "msg": "SCENARIO SELECTED: RELAXED — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795366243.0,
+      "msg": "SCENARIO APPLIED: RELAXED",
+      "kind": "success"
+    },
+    {
+      "t": 1795366245.19,
+      "msg": "SCENARIO SELECTED: LIGHT CONTRACTION — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795366247.22,
+      "msg": "SCENARIO NOT ACKNOWLEDGED: LIGHT CONTRACTION",
+      "kind": "error"
+    },
+    {
+      "t": 1795366247.94,
+      "msg": "SCENARIO APPLIED: LIGHT CONTRACTION (late)",
+      "kind": "success"
+    },
+    {
+      "t": 1795366248.91,
+      "msg": "SCENARIO SELECTED: RELAXED — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795366248.97,
+      "msg": "SCENARIO APPLIED: RELAXED",
+      "kind": "success"
+    },
+    {
+      "t": 1795366251.16,
+      "msg": "CUSTOM — PARAMETERS UPDATED: CH1 flexor activation 70% (applying…)",
+      "kind": "info"
+    },
+    {
+      "t": 1795366251.18,
+      "msg": "CUSTOM — PARAMETERS UPDATED: CH1 flexor activation 70%",
+      "kind": "success"
+    },
+    {
+      "t": 1795366251.47,
+      "msg": "CUSTOM — PARAMETERS UPDATED: CH2 extensor activation 70% (applying…)",
+      "kind": "info"
+    },
+    {
+      "t": 1795366251.51,
+      "msg": "CUSTOM — PARAMETERS UPDATED: CH2 extensor activation 70%",
+      "kind": "success"
+    },
+    {
+      "t": 1795366251.55,
+      "msg": "CUSTOM — PARAMETERS UPDATED: Noise floor 14.1 µV (applying…)",
+      "kind": "info"
+    },
+    {
+      "t": 1795366251.61,
+      "msg": "CUSTOM — PARAMETERS UPDATED: Noise floor 14.1 µV",
+      "kind": "success"
+    },
+    {
+      "t": 1795366251.64,
+      "msg": "CUSTOM — PARAMETERS UPDATED: 50 Hz mains 55.8 µV (applying…)",
+      "kind": "info"
+    },
+    {
+      "t": 1795366251.68,
+      "msg": "CUSTOM — PARAMETERS UPDATED: 50 Hz mains 55.8 µV",
+      "kind": "success"
+    },
+    {
+      "t": 1795366251.72,
+      "msg": "CUSTOM — PARAMETERS UPDATED: Motion artifact 1.40 × (applying…)",
+      "kind": "info"
+    },
+    {
+      "t": 1795366251.79,
+      "msg": "CUSTOM — PARAMETERS UPDATED: Motion artifact 1.40 ×",
+      "kind": "success"
+    },
+    {
+      "t": 1795366251.83,
+      "msg": "CUSTOM — PARAMETERS UPDATED: Oscilloscope range 450 µV (display only)",
+      "kind": "info"
+    }
+  ],
+  "applied_toasts": [
+    "SCENARIO APPLIED: RELAXED",
+    "SCENARIO APPLIED: RELAXED",
+    "SCENARIO APPLIED: LIGHT CONTRACTION",
+    "SCENARIO APPLIED: RELAXED",
+    "SCENARIO APPLIED: EXTENSOR CONTRACTION",
+    "SCENARIO APPLIED: RELAXED",
+    "SCENARIO APPLIED (external): STRONG BOTH",
+    "SCENARIO APPLIED: RELAXED",
+    "SCENARIO APPLIED: SUSTAINED CONTRACTION",
+    "SCENARIO APPLIED: RELAXED",
+    "SCENARIO APPLIED: INTERMITTENT CONTRACTION",
+    "SCENARIO APPLIED: RELAXED",
+    "SCENARIO APPLIED (external): DOUBLE CLENCH",
+    "SCENARIO APPLIED: RELAXED",
+    "SCENARIO APPLIED: FATIGUE-LIKE SIMULATION",
+    "SCENARIO APPLIED: RELAXED",
+    "SCENARIO APPLIED: MOTION ARTIFACT",
+    "SCENARIO APPLIED: RELAXED",
+    "SCENARIO APPLIED (external): 50 Hz MAINS INTERFERENCE",
+    "SCENARIO APPLIED: RELAXED",
+    "SCENARIO APPLIED: POOR ELECTRODE CONTACT",
+    "SCENARIO APPLIED: RELAXED",
+    "SCENARIO APPLIED: SIGNAL LOSS",
+    "SCENARIO APPLIED: RELAXED",
+    "SCENARIO APPLIED (external): CUSTOM",
+    "SCENARIO APPLIED: RELAXED",
+    "SCENARIO APPLIED: LIGHT CONTRACTION (late)",
+    "SCENARIO APPLIED: RELAXED"
+  ],
+  "failures": []
+}

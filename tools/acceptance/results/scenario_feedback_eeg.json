@@ -1,0 +1,866 @@
+{
+  "sim": "eeg",
+  "scenarios": [
+    {
+      "scenario": "REST",
+      "input": "mouse",
+      "state_right_after_input": "SELECTED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 110,
+      "tracker_source": "mouse",
+      "status_sequence": [
+        "APPLYING",
+        "SETTLING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 2.58,
+      "observed": "α 48.7 % · dominant Alpha",
+      "detail": "REST baseline recorded.",
+      "expected": "Alpha is the dominant band (resting rhythm). Recorded as the REST baseline used for comparison.",
+      "band_pct": {
+        "delta": 26.5,
+        "theta": 10.4,
+        "alpha": 58.9,
+        "beta": 4.2
+      },
+      "quality": "VALID",
+      "baseline_pct": {
+        "delta": 30.2,
+        "theta": 13.4,
+        "alpha": 50.7,
+        "beta": 5.6
+      }
+    },
+    {
+      "scenario": "HIGH ALPHA",
+      "input": "mouse",
+      "state_right_after_input": "SELECTED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 171,
+      "tracker_source": "mouse",
+      "status_sequence": [
+        "SETTLING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 2.67,
+      "observed": "α 87.0 % vs REST 50.7 % (+36.2 pp) · dominant Alpha",
+      "detail": "Matches the expectation.",
+      "expected": "Alpha becomes the dominant band and rises at least 5 percentage points above the REST baseline.",
+      "band_pct": {
+        "delta": 5.4,
+        "theta": 2.2,
+        "alpha": 91.8,
+        "beta": 0.7
+      },
+      "quality": "VALID",
+      "baseline_pct": {
+        "delta": 30.2,
+        "theta": 13.4,
+        "alpha": 50.7,
+        "beta": 5.6
+      }
+    },
+    {
+      "scenario": "REST",
+      "input": "mouse",
+      "state_right_after_input": "SELECTED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 94,
+      "tracker_source": "mouse",
+      "status_sequence": [
+        "APPLYING",
+        "SETTLING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 2.62,
+      "observed": "α 55.7 % · dominant Alpha",
+      "detail": "REST baseline recorded.",
+      "expected": "Alpha is the dominant band (resting rhythm). Recorded as the REST baseline used for comparison.",
+      "band_pct": {
+        "delta": 23.5,
+        "theta": 9.0,
+        "alpha": 64.3,
+        "beta": 3.3
+      },
+      "quality": "VALID",
+      "baseline_pct": {
+        "delta": 29.8,
+        "theta": 13.3,
+        "alpha": 51.6,
+        "beta": 5.3
+      },
+      "note": "return to REST after HIGH ALPHA"
+    },
+    {
+      "scenario": "HIGH BETA",
+      "input": "keyboard",
+      "state_right_after_input": "SELECTED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 125,
+      "tracker_source": "keyboard",
+      "status_sequence": [
+        "APPLYING",
+        "SETTLING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 2.61,
+      "observed": "β 65.2 % vs REST 5.3 % (+59.9 pp) · dominant Beta",
+      "detail": "Matches the expectation.",
+      "expected": "Beta becomes the dominant band and rises at least 5 percentage points above the REST baseline.",
+      "band_pct": {
+        "delta": 11.6,
+        "theta": 10.0,
+        "alpha": 15.5,
+        "beta": 62.9
+      },
+      "quality": "VALID",
+      "baseline_pct": {
+        "delta": 29.8,
+        "theta": 13.3,
+        "alpha": 51.6,
+        "beta": 5.3
+      }
+    },
+    {
+      "scenario": "REST",
+      "input": "keyboard",
+      "state_right_after_input": "SELECTED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 79,
+      "tracker_source": "keyboard",
+      "status_sequence": [
+        "APPLYING",
+        "SETTLING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 2.61,
+      "observed": "α 60.1 % · dominant Alpha",
+      "detail": "REST baseline recorded.",
+      "expected": "Alpha is the dominant band (resting rhythm). Recorded as the REST baseline used for comparison.",
+      "band_pct": {
+        "delta": 20.9,
+        "theta": 6.2,
+        "alpha": 69.9,
+        "beta": 3.0
+      },
+      "quality": "VALID",
+      "baseline_pct": {
+        "delta": 29.7,
+        "theta": 13.2,
+        "alpha": 50.2,
+        "beta": 6.9
+      },
+      "note": "return to REST after HIGH BETA"
+    },
+    {
+      "scenario": "HIGH THETA",
+      "input": "external",
+      "state_right_after_input": "APPLIED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 94,
+      "tracker_source": "external",
+      "status_sequence": [
+        "PASS",
+        "SETTLING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 2.59,
+      "observed": "θ 73.9 % vs REST 13.1 % (+60.8 pp) · dominant Theta",
+      "detail": "Matches the expectation.",
+      "expected": "Theta becomes the dominant band and rises at least 5 percentage points above the REST baseline.",
+      "band_pct": {
+        "delta": 21.2,
+        "theta": 69.0,
+        "alpha": 8.8,
+        "beta": 1.0
+      },
+      "quality": "VALID",
+      "baseline_pct": {
+        "delta": 29.6,
+        "theta": 13.1,
+        "alpha": 50.4,
+        "beta": 6.9
+      }
+    },
+    {
+      "scenario": "REST",
+      "input": "mouse",
+      "state_right_after_input": "SELECTED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 110,
+      "tracker_source": "mouse",
+      "status_sequence": [
+        "APPLYING",
+        "SETTLING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 2.62,
+      "observed": "α 59.8 % · dominant Alpha",
+      "detail": "REST baseline recorded.",
+      "expected": "Alpha is the dominant band (resting rhythm). Recorded as the REST baseline used for comparison.",
+      "band_pct": {
+        "delta": 19.0,
+        "theta": 8.0,
+        "alpha": 69.7,
+        "beta": 3.3
+      },
+      "quality": "VALID",
+      "baseline_pct": {
+        "delta": 28.9,
+        "theta": 14.8,
+        "alpha": 49.9,
+        "beta": 6.3
+      },
+      "note": "return to REST after HIGH THETA"
+    },
+    {
+      "scenario": "NOISY ENVIRONMENT",
+      "input": "mouse",
+      "state_right_after_input": "SELECTED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 140,
+      "tracker_source": "mouse",
+      "status_sequence": [
+        "APPLYING",
+        "SETTLING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 2.66,
+      "observed": "Quality DEGRADED: Fp2: high-frequency noise share 0.52 (limit 0.20)",
+      "detail": "Matches the expectation.",
+      "expected": "Broadband noise and 50 Hz pickup: signal quality DEGRADED (high-frequency share above 20 %).",
+      "band_pct": {
+        "delta": 30.9,
+        "theta": 19.4,
+        "alpha": 32.0,
+        "beta": 17.7
+      },
+      "quality": "DEGRADED",
+      "baseline_pct": {
+        "delta": 28.9,
+        "theta": 14.8,
+        "alpha": 50.0,
+        "beta": 6.3
+      }
+    },
+    {
+      "scenario": "REST",
+      "input": "keyboard",
+      "state_right_after_input": "SELECTED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 109,
+      "tracker_source": "keyboard",
+      "status_sequence": [
+        "APPLYING",
+        "SETTLING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 2.61,
+      "observed": "α 66.0 % · dominant Alpha",
+      "detail": "REST baseline recorded.",
+      "expected": "Alpha is the dominant band (resting rhythm). Recorded as the REST baseline used for comparison.",
+      "band_pct": {
+        "delta": 18.5,
+        "theta": 8.3,
+        "alpha": 69.5,
+        "beta": 3.8
+      },
+      "quality": "VALID",
+      "baseline_pct": {
+        "delta": 28.2,
+        "theta": 14.1,
+        "alpha": 51.8,
+        "beta": 5.9
+      },
+      "note": "return to REST after NOISY ENVIRONMENT"
+    },
+    {
+      "scenario": "MOTION ARTIFACT",
+      "input": "keyboard",
+      "state_right_after_input": "SELECTED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 78,
+      "tracker_source": "keyboard",
+      "status_sequence": [
+        "APPLYING",
+        "SETTLING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 2.58,
+      "observed": "Quality DEGRADED: Fp2: movement excursion 132 µV (limit 60 µV)",
+      "detail": "Matches the expectation.",
+      "expected": "Large slow movement excursions: signal quality DEGRADED (movement) while they occur.",
+      "band_pct": {
+        "delta": 81.0,
+        "theta": 3.4,
+        "alpha": 13.7,
+        "beta": 1.9
+      },
+      "quality": "DEGRADED",
+      "baseline_pct": {
+        "delta": 28.2,
+        "theta": 14.0,
+        "alpha": 51.8,
+        "beta": 5.9
+      }
+    },
+    {
+      "scenario": "REST",
+      "input": "mouse",
+      "state_right_after_input": "SELECTED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 109,
+      "tracker_source": "mouse",
+      "status_sequence": [
+        "APPLYING",
+        "SETTLING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 2.61,
+      "observed": "α 69.3 % · dominant Alpha",
+      "detail": "REST baseline recorded.",
+      "expected": "Alpha is the dominant band (resting rhythm). Recorded as the REST baseline used for comparison.",
+      "band_pct": {
+        "delta": 21.4,
+        "theta": 8.7,
+        "alpha": 66.8,
+        "beta": 3.1
+      },
+      "quality": "VALID",
+      "baseline_pct": {
+        "delta": 27.6,
+        "theta": 13.4,
+        "alpha": 53.4,
+        "beta": 5.6
+      },
+      "note": "return to REST after MOTION ARTIFACT"
+    },
+    {
+      "scenario": "SIGNAL LOSS",
+      "input": "external",
+      "state_right_after_input": "APPLIED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 94,
+      "tracker_source": "external",
+      "status_sequence": [
+        "PASS",
+        "SETTLING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 2.61,
+      "observed": "Quality INVALID: flat channel: Fp2 (< 0.5 µV RMS)",
+      "detail": "Matches the expectation.",
+      "expected": "A detached (flat) channel: signal quality INVALID.",
+      "band_pct": {
+        "delta": 23.1,
+        "theta": 8.1,
+        "alpha": 64.0,
+        "beta": 4.8
+      },
+      "quality": "INVALID",
+      "baseline_pct": {
+        "delta": 27.5,
+        "theta": 13.3,
+        "alpha": 53.6,
+        "beta": 5.6
+      }
+    },
+    {
+      "scenario": "REST",
+      "input": "keyboard",
+      "state_right_after_input": "SELECTED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 78,
+      "tracker_source": "keyboard",
+      "status_sequence": [
+        "APPLYING",
+        "SETTLING",
+        "WAITING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 2.62,
+      "observed": "α 62.1 % · dominant Alpha",
+      "detail": "REST baseline recorded.",
+      "expected": "Alpha is the dominant band (resting rhythm). Recorded as the REST baseline used for comparison.",
+      "band_pct": {
+        "delta": 26.8,
+        "theta": 11.0,
+        "alpha": 58.1,
+        "beta": 4.2
+      },
+      "quality": "VALID",
+      "baseline_pct": {
+        "delta": 27.9,
+        "theta": 12.6,
+        "alpha": 54.2,
+        "beta": 5.3
+      },
+      "note": "return to REST after SIGNAL LOSS"
+    },
+    {
+      "scenario": "CUSTOM",
+      "input": "mouse",
+      "state_right_after_input": "SELECTED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 93,
+      "tracker_source": "mouse",
+      "status_sequence": [
+        "APPLYING",
+        "SETTLING",
+        "OBSERVED"
+      ],
+      "final_status": "OBSERVED",
+      "time_to_final_s": 2.59,
+      "observed": "Dominant band Alpha · quality VALID · δ 23.8 % · θ 12.7 % · α 58.4 % · β 5.1 %",
+      "detail": "No fixed expectation for custom parameters; observed response only.",
+      "expected": "Depends on the 7 custom parameters. The observed response is shown; there is no fixed expectation.",
+      "band_pct": {
+        "delta": 27.4,
+        "theta": 16.9,
+        "alpha": 49.8,
+        "beta": 5.9
+      },
+      "quality": "VALID",
+      "baseline_pct": {
+        "delta": 27.9,
+        "theta": 12.6,
+        "alpha": 54.2,
+        "beta": 5.3
+      }
+    },
+    {
+      "scenario": "REST",
+      "input": "mouse",
+      "state_right_after_input": "SELECTED",
+      "state_sequence": [],
+      "acknowledged": true,
+      "ack_ms": 109,
+      "tracker_source": "mouse",
+      "status_sequence": [
+        "APPLYING",
+        "SETTLING",
+        "PASS"
+      ],
+      "final_status": "PASS",
+      "time_to_final_s": 2.59,
+      "observed": "α 62.8 % · dominant Alpha",
+      "detail": "REST baseline recorded.",
+      "expected": "Alpha is the dominant band (resting rhythm). Recorded as the REST baseline used for comparison.",
+      "band_pct": {
+        "delta": 26.9,
+        "theta": 11.9,
+        "alpha": 55.7,
+        "beta": 5.4
+      },
+      "quality": "VALID",
+      "baseline_pct": {
+        "delta": 27.5,
+        "theta": 12.4,
+        "alpha": 55.0,
+        "beta": 5.1
+      },
+      "note": "return to REST after CUSTOM"
+    }
+  ],
+  "checks": {
+    "signal_loss_then_recovery": {
+      "signal_loss": [
+        "PASS",
+        "INVALID"
+      ],
+      "recovery": [
+        "PASS",
+        "VALID"
+      ],
+      "ok": true
+    },
+    "stalled_pipeline_timeout": {
+      "applied_while_stalled": false,
+      "state_after_2_6s": "TIMEOUT",
+      "error_toast": true,
+      "state_after_resume": "APPLIED",
+      "ok": true
+    },
+    "custom_controls": [
+      {
+        "param": "alpha_amp",
+        "immediate_state": "APPLYING",
+        "text": "Alpha amplitude 56.0 µV",
+        "state": "APPLIED",
+        "changed": [
+          "alpha_amp"
+        ],
+        "ok": true,
+        "scenario": "CUSTOM",
+        "scenario_state": "APPLIED"
+      },
+      {
+        "param": "beta_amp",
+        "immediate_state": "APPLYING",
+        "text": "Beta amplitude 35.0 µV",
+        "state": "APPLIED",
+        "changed": [
+          "beta_amp"
+        ],
+        "ok": true,
+        "scenario": "CUSTOM",
+        "scenario_state": "APPLIED"
+      },
+      {
+        "param": "theta_amp",
+        "immediate_state": "APPLYING",
+        "text": "Theta amplitude 42.0 µV",
+        "state": "APPLIED",
+        "changed": [
+          "theta_amp"
+        ],
+        "ok": true,
+        "scenario": "CUSTOM",
+        "scenario_state": "APPLIED"
+      },
+      {
+        "param": "delta_amp",
+        "immediate_state": "APPLYING",
+        "text": "Delta amplitude 34.9 µV",
+        "state": "APPLIED",
+        "changed": [
+          "delta_amp"
+        ],
+        "ok": true,
+        "scenario": "CUSTOM",
+        "scenario_state": "APPLIED"
+      },
+      {
+        "param": "noise_level",
+        "immediate_state": "APPLYING",
+        "text": "Noise 24.5 µV",
+        "state": "APPLIED",
+        "changed": [
+          "noise_level"
+        ],
+        "ok": true,
+        "scenario": "CUSTOM",
+        "scenario_state": "APPLIED"
+      },
+      {
+        "param": "mains_50hz_level",
+        "immediate_state": "APPLYING",
+        "text": "50 Hz mains 28.0 µV",
+        "state": "APPLIED",
+        "changed": [
+          "mains_50hz_level"
+        ],
+        "ok": true,
+        "scenario": "CUSTOM",
+        "scenario_state": "APPLIED"
+      },
+      {
+        "param": "artifact_strength",
+        "immediate_state": "APPLYING",
+        "text": "Artifact strength 2.10 ×",
+        "state": "APPLIED",
+        "changed": [
+          "artifact_strength"
+        ],
+        "ok": true,
+        "scenario": "CUSTOM",
+        "scenario_state": "APPLIED"
+      }
+    ]
+  },
+  "custom_live": {
+    "status": "OBSERVED",
+    "observed": "Dominant band Alpha · quality DEGRADED · δ 21.8 % · θ 21.1 % · α 45.7 % · β 11.4 %"
+  },
+  "violations": [],
+  "toasts": [
+    {
+      "t": 1795365562.98,
+      "msg": "SCENARIO APPLIED: REST",
+      "kind": "success"
+    },
+    {
+      "t": 1795365564.03,
+      "msg": "SCENARIO SELECTED: REST — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795365564.06,
+      "msg": "SCENARIO APPLIED: REST",
+      "kind": "success"
+    },
+    {
+      "t": 1795365568.19,
+      "msg": "SCENARIO SELECTED: HIGH ALPHA — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795365568.28,
+      "msg": "SCENARIO APPLIED: HIGH ALPHA",
+      "kind": "success"
+    },
+    {
+      "t": 1795365572.42,
+      "msg": "SCENARIO SELECTED: REST — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795365572.45,
+      "msg": "SCENARIO APPLIED: REST",
+      "kind": "success"
+    },
+    {
+      "t": 1795365576.61,
+      "msg": "SCENARIO SELECTED: HIGH BETA — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795365576.68,
+      "msg": "SCENARIO APPLIED: HIGH BETA",
+      "kind": "success"
+    },
+    {
+      "t": 1795365580.82,
+      "msg": "SCENARIO SELECTED: REST — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795365580.87,
+      "msg": "SCENARIO APPLIED: REST",
+      "kind": "success"
+    },
+    {
+      "t": 1795365585.03,
+      "msg": "SCENARIO APPLIED (external): HIGH THETA",
+      "kind": "success"
+    },
+    {
+      "t": 1795365589.15,
+      "msg": "SCENARIO SELECTED: REST — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795365589.19,
+      "msg": "SCENARIO APPLIED: REST",
+      "kind": "success"
+    },
+    {
+      "t": 1795365593.32,
+      "msg": "SCENARIO SELECTED: NOISY ENVIRONMENT — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795365593.38,
+      "msg": "SCENARIO APPLIED: NOISY ENVIRONMENT",
+      "kind": "success"
+    },
+    {
+      "t": 1795365597.52,
+      "msg": "SCENARIO SELECTED: REST — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795365597.59,
+      "msg": "SCENARIO APPLIED: REST",
+      "kind": "success"
+    },
+    {
+      "t": 1795365601.68,
+      "msg": "SCENARIO SELECTED: MOTION ARTIFACT — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795365601.7,
+      "msg": "SCENARIO APPLIED: MOTION ARTIFACT",
+      "kind": "success"
+    },
+    {
+      "t": 1795365605.85,
+      "msg": "SCENARIO SELECTED: REST — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795365605.87,
+      "msg": "SCENARIO APPLIED: REST",
+      "kind": "success"
+    },
+    {
+      "t": 1795365609.99,
+      "msg": "SCENARIO APPLIED (external): SIGNAL LOSS",
+      "kind": "success"
+    },
+    {
+      "t": 1795365614.14,
+      "msg": "SCENARIO SELECTED: REST — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795365614.18,
+      "msg": "SCENARIO APPLIED: REST",
+      "kind": "success"
+    },
+    {
+      "t": 1795365618.31,
+      "msg": "SCENARIO SELECTED: CUSTOM — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795365618.34,
+      "msg": "SCENARIO APPLIED: CUSTOM",
+      "kind": "success"
+    },
+    {
+      "t": 1795365622.48,
+      "msg": "SCENARIO SELECTED: REST — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795365622.52,
+      "msg": "SCENARIO APPLIED: REST",
+      "kind": "success"
+    },
+    {
+      "t": 1795365626.56,
+      "msg": "SCENARIO SELECTED: HIGH ALPHA — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795365628.58,
+      "msg": "SCENARIO NOT ACKNOWLEDGED: HIGH ALPHA",
+      "kind": "error"
+    },
+    {
+      "t": 1795365629.28,
+      "msg": "SCENARIO APPLIED: HIGH ALPHA (late)",
+      "kind": "success"
+    },
+    {
+      "t": 1795365630.27,
+      "msg": "SCENARIO SELECTED: REST — applying…",
+      "kind": "info"
+    },
+    {
+      "t": 1795365630.29,
+      "msg": "SCENARIO APPLIED: REST",
+      "kind": "success"
+    },
+    {
+      "t": 1795365634.4,
+      "msg": "CUSTOM — PARAMETERS UPDATED: Alpha amplitude 56.0 µV (applying…)",
+      "kind": "info"
+    },
+    {
+      "t": 1795365634.43,
+      "msg": "CUSTOM — PARAMETERS UPDATED: Alpha amplitude 56.0 µV",
+      "kind": "success"
+    },
+    {
+      "t": 1795365634.71,
+      "msg": "CUSTOM — PARAMETERS UPDATED: Beta amplitude 35.0 µV (applying…)",
+      "kind": "info"
+    },
+    {
+      "t": 1795365634.75,
+      "msg": "CUSTOM — PARAMETERS UPDATED: Beta amplitude 35.0 µV",
+      "kind": "success"
+    },
+    {
+      "t": 1795365634.78,
+      "msg": "CUSTOM — PARAMETERS UPDATED: Theta amplitude 42.0 µV (applying…)",
+      "kind": "info"
+    },
+    {
+      "t": 1795365634.82,
+      "msg": "CUSTOM — PARAMETERS UPDATED: Theta amplitude 42.0 µV",
+      "kind": "success"
+    },
+    {
+      "t": 1795365634.86,
+      "msg": "CUSTOM — PARAMETERS UPDATED: Delta amplitude 34.9 µV (applying…)",
+      "kind": "info"
+    },
+    {
+      "t": 1795365634.93,
+      "msg": "CUSTOM — PARAMETERS UPDATED: Delta amplitude 34.9 µV",
+      "kind": "success"
+    },
+    {
+      "t": 1795365634.97,
+      "msg": "CUSTOM — PARAMETERS UPDATED: Noise 24.5 µV (applying…)",
+      "kind": "info"
+    },
+    {
+      "t": 1795365635.04,
+      "msg": "CUSTOM — PARAMETERS UPDATED: Noise 24.5 µV",
+      "kind": "success"
+    },
+    {
+      "t": 1795365635.08,
+      "msg": "CUSTOM — PARAMETERS UPDATED: 50 Hz mains 28.0 µV (applying…)",
+      "kind": "info"
+    },
+    {
+      "t": 1795365635.15,
+      "msg": "CUSTOM — PARAMETERS UPDATED: 50 Hz mains 28.0 µV",
+      "kind": "success"
+    },
+    {
+      "t": 1795365635.19,
+      "msg": "CUSTOM — PARAMETERS UPDATED: Artifact strength 2.10 × (applying…)",
+      "kind": "info"
+    },
+    {
+      "t": 1795365635.26,
+      "msg": "CUSTOM — PARAMETERS UPDATED: Artifact strength 2.10 ×",
+      "kind": "success"
+    }
+  ],
+  "applied_toasts": [
+    "SCENARIO APPLIED: REST",
+    "SCENARIO APPLIED: REST",
+    "SCENARIO APPLIED: HIGH ALPHA",
+    "SCENARIO APPLIED: REST",
+    "SCENARIO APPLIED: HIGH BETA",
+    "SCENARIO APPLIED: REST",
+    "SCENARIO APPLIED (external): HIGH THETA",
+    "SCENARIO APPLIED: REST",
+    "SCENARIO APPLIED: NOISY ENVIRONMENT",
+    "SCENARIO APPLIED: REST",
+    "SCENARIO APPLIED: MOTION ARTIFACT",
+    "SCENARIO APPLIED: REST",
+    "SCENARIO APPLIED (external): SIGNAL LOSS",
+    "SCENARIO APPLIED: REST",
+    "SCENARIO APPLIED: CUSTOM",
+    "SCENARIO APPLIED: REST",
+    "SCENARIO APPLIED: HIGH ALPHA (late)",
+    "SCENARIO APPLIED: REST"
+  ],
+  "failures": []
+}

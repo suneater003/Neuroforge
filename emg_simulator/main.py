@@ -119,7 +119,9 @@ def run_service(udp_on: bool, mode: str, conn=None, log_path: str = "") -> int:
                    "EXTENSOR_ACTIVATION": "EXTENSOR CONTRACTION", "HAND_CLENCH": "STRONG BOTH",
                    "DOUBLE_CLENCH": "DOUBLE CLENCH"}
         key = aliases.get(key, key)
-        if key not in {s.key for s in SCENARIOS}:
+        # Case-insensitive match: "50 Hz MAINS INTERFERENCE" contains lower-case letters.
+        key = {s.key.upper(): s.key for s in SCENARIOS}.get(key)
+        if key is None:
             return False
         with worker.lock:
             scenario_ctrl.apply_scenario(key)
@@ -150,12 +152,20 @@ def run_service(udp_on: bool, mode: str, conn=None, log_path: str = "") -> int:
 
     targets = {"scen": scenario_ctrl, "src": emg_source}
     publisher = None
+    # Acknowledgement counter (see eeg_simulator/main.py): read before the parameters below.
+    cmd_seq = [0]
     if conn is not None:
         def get_snapshot():
             snap = worker.snapshot()
             if snap is None:
                 return worker.ticks, None
             payload = dict(snap)
+            payload["cmd_seq"] = cmd_seq[0]
+            payload["scenario_ack"] = scenario_ctrl.active_scenario
+            payload["source_params"] = {
+                "ch1": float(emg_source.target_activation[0]), "ch2": float(emg_source.target_activation[1]),
+                "noise": float(emg_source.noise_floor_uv), "mains": float(emg_source.mains_50hz_amp_uv),
+                "artifact": float(emg_source.artifact_strength)}
             payload["stats"] = {
                 "samples_generated": worker.samples_generated,
                 "tick_rate_hz": worker.tick_rate_hz,
@@ -196,6 +206,7 @@ def run_service(udp_on: bool, mode: str, conn=None, log_path: str = "") -> int:
                         else:
                             with worker.lock:
                                 apply_command(cmd, targets)
+                            cmd_seq[0] += 1
                 except (EOFError, BrokenPipeError, OSError):
                     print("[EMG Simulator] Dashboard connection closed; stopping pipeline.")
                     running[0] = False
@@ -254,9 +265,13 @@ def _run_dashboard(args) -> None:
     proc.start()
     child_conn.close()
 
+    sent_seq = [0]   # call/set commands forwarded to the pipeline (matched by its cmd_seq)
+
     def send(cmd):
         try:
             parent_conn.send(cmd)
+            if cmd[0] in ("call", "set"):
+                sent_seq[0] += 1
         except (BrokenPipeError, OSError):
             pass
 
@@ -290,6 +305,7 @@ def _run_dashboard(args) -> None:
     source_proxy = MirrorProxy(shadow_source, "src", send)
     scen_proxy = MirrorProxy(shadow_scen, "scen", send, children={"source": source_proxy})
     dashboard = Dashboard(screen, scen_proxy)
+    dashboard.sent_seq = lambda: sent_seq[0]
 
     orig_reset_callback = dashboard.btn_reset.callback
 
@@ -381,10 +397,13 @@ def _run_dashboard(args) -> None:
                 gesture_state = snap["gesture_state"]
                 st = snap["stats"]
                 udp_state["active"] = bool(st["udp_active"])
-                ext = snap.get("scenario")
-                if ext and ext != shadow_scen.active_scenario:
+                ext = snap.get("scenario_ack", snap.get("scenario"))
+                # Re-sync only once the pipeline has applied every forwarded command, so an
+                # older snapshot never reverts a selection that is still in flight.
+                if ext and ext != shadow_scen.active_scenario and snap.get("cmd_seq", 0) >= sent_seq[0]:
                     shadow_scen.apply_scenario(ext)   # local shadow only (external change)
                     dashboard._update_scenario_button_states()
+                dashboard.pipeline_feedback(ext, snap.get("cmd_seq", 0), snap.get("source_params"))
                 le = gesture_state.last_event
                 if le is not None and le.timestamp != last_toast_ts:
                     if last_toast_ts is not None:

@@ -16,6 +16,7 @@ Terminology used by every status element (shared with the Unity studio):
   Signal quality:   VALID / DEGRADED / INVALID
 """
 
+import time
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
@@ -508,19 +509,27 @@ class Toast:
         self.msg = ""
         self.t = 0.0
 
-    def show(self, msg: str, duration: float = 2.2) -> None:
-        self.msg, self.t = msg, duration
+        self.kind = "info"
+
+    def show(self, msg: str, duration: float = 2.2, kind: str = "info") -> None:
+        """kind: 'info' | 'success' (drawn check, green frame) | 'error' (red frame, '!')."""
+        self.msg, self.t, self.kind = msg, duration, kind
 
     def draw(self, ui: UI, surf: pygame.Surface, dt: float, accent: Color, bottom_y: int) -> None:
         if self.t <= 0:
             return
         self.t -= dt
-        img = ui.render(self.msg, "body_b", TEXT)
-        w, h = img.get_width() + ui.px(36), ui.px(40)
+        col = {"success": GOOD, "error": BAD}.get(self.kind, accent)
+        msg = ("! " + self.msg) if self.kind == "error" else self.msg
+        img = ui.render(msg, "body_b", TEXT)
+        icon_w = ui.px(26) if self.kind == "success" else 0
+        w, h = img.get_width() + ui.px(36) + icon_w, ui.px(40)
         r = pygame.Rect((surf.get_width() - w) // 2, bottom_y - h - ui.px(12), w, h)
-        pygame.draw.rect(surf, SURFACE_3, r, border_radius=ui.px(8))
-        pygame.draw.rect(surf, accent, r, width=1, border_radius=ui.px(8))
-        surf.blit(img, img.get_rect(center=r.center))
+        pygame.draw.rect(surf, lerp_color(SURFACE_3, col, 0.12) if self.kind != "info" else SURFACE_3, r, border_radius=ui.px(8))
+        pygame.draw.rect(surf, col, r, width=2 if self.kind != "info" else 1, border_radius=ui.px(8))
+        if icon_w:
+            draw_check(surf, r.x + ui.px(16), r.centery, ui.px(16), col, max(2, ui.px(3)))
+        surf.blit(img, img.get_rect(midleft=(r.x + ui.px(18) + icon_w, r.centery)))
 
 
 def modal_frame(ui: UI, surf: pygame.Surface, w_frac: float, h_frac: float, title: str, accent: Color) -> pygame.Rect:
@@ -559,3 +568,180 @@ def unity_settings(max_age: float = 5.0) -> Dict[str, str]:
         data = {}
     _UNITY_CACHE["t"], _UNITY_CACHE["data"] = now, data
     return data
+
+
+# ---------------------------------------------------------------------------- scenario feedback
+STATE_COLORS.update({
+    "SELECTED": INFO, "APPLYING": WARN, "APPLIED": GOOD, "TIMEOUT": BAD,
+    "PASS": GOOD, "SETTLING": WARN, "WAITING": WARN, "MISMATCH": BAD,
+    "OBSERVED": INFO, "BASELINE": INFO, "LOCAL": INFO,
+})
+# Text markers (Segoe UI has no check/cross glyphs: APPLIED/PASS get a drawn check via draw_check).
+STATE_ICONS = {"SELECTED": "›", "APPLYING": "…", "APPLIED": "", "TIMEOUT": "!", "PASS": "",
+               "SETTLING": "…", "WAITING": "…", "MISMATCH": "×", "INVALID": "!", "OBSERVED": "•", "BASELINE": "•"}
+
+
+def draw_check(surf: pygame.Surface, x: int, cy: int, size: int, color: Color, width: int = 3) -> int:
+    """Vector check mark with its left edge at x, vertically centred on cy. Returns its width."""
+    pts = [(x, cy), (x + size * 0.38, cy + size * 0.38), (x + size, cy - size * 0.45)]
+    pygame.draw.lines(surf, color, False, [(int(a), int(b)) for a, b in pts], width)
+    return size
+
+
+class ScenarioTracker:
+    """SELECTED -> APPLYING -> APPLIED | TIMEOUT, acknowledged only by the pipeline.
+
+    APPLIED requires a pipeline snapshot that reports the requested scenario AND a command
+    sequence number >= the one recorded when the request was forwarded, so it can never be
+    shown from a button click or from the dashboard's shadow objects alone. Scenario changes
+    that originate outside the dashboard (control-port SCENARIO command) are detected from
+    the snapshot and reported as external."""
+
+    TIMEOUT_S = 2.0
+
+    def __init__(self, initial: str):
+        import time as _t
+        self._t = _t.monotonic
+        self.requested = initial
+        self.applied: Optional[str] = None
+        self.state = "APPLYING"
+        self.source = "startup"
+        self.t_request = self._t()
+        self.t_applied: Optional[float] = None
+        self.wall_applied: float = 0.0
+        self.need_seq = 0
+        self.notices: List[Tuple[str, bool]] = []   # (message, is_error) for toasts
+
+    def request(self, name: str, seq: int, source: str = "dashboard") -> None:
+        self.requested, self.need_seq, self.source = name, int(seq), source
+        self.state = "SELECTED"
+        self.t_request = self._t()
+
+    def feedback(self, pipe_scenario: Optional[str], pipe_seq: Optional[int]) -> None:
+        import time as _wt
+        if pipe_scenario is None:
+            if self.state in ("SELECTED", "APPLYING") and self._t() - self.t_request > self.TIMEOUT_S:
+                self.state = "TIMEOUT"
+                self.notices.append((f"SCENARIO NOT ACKNOWLEDGED: {self.requested}", True))
+            elif self.state == "SELECTED":
+                self.state = "APPLYING"
+            return
+        seq = int(pipe_seq or 0)
+        if self.state in ("SELECTED", "APPLYING", "TIMEOUT"):
+            if pipe_scenario == self.requested and seq >= self.need_seq:
+                late = self.state == "TIMEOUT"
+                self.state, self.applied = "APPLIED", self.requested
+                self.t_applied, self.wall_applied = self._t(), _wt.time()
+                self.notices.append((f"SCENARIO APPLIED: {self.requested}" + (" (late)" if late else ""), False))
+            elif self.state != "TIMEOUT" and self._t() - self.t_request > self.TIMEOUT_S:
+                self.state = "TIMEOUT"
+                self.notices.append((f"SCENARIO NOT ACKNOWLEDGED: {self.requested}", True))
+            elif self.state == "SELECTED":
+                self.state = "APPLYING"
+        elif self.state == "APPLIED" and pipe_scenario != self.applied and seq >= self.need_seq:
+            # Changed outside the dashboard (e.g. Unity calibration / control port).
+            self.requested = self.applied = pipe_scenario
+            self.source = "external"
+            self.t_applied, self.wall_applied = self._t(), _wt.time()
+            self.notices.append((f"SCENARIO APPLIED (external): {pipe_scenario}", False))
+
+    def since_applied(self) -> float:
+        return (self._t() - self.t_applied) if (self.state == "APPLIED" and self.t_applied) else 0.0
+
+    def badge(self) -> str:
+        icon = STATE_ICONS.get(self.state, "")
+        return f"{icon + ' ' if icon else ''}{self.requested} · {self.state}"
+
+
+def status_chip(ui: UI, surf: pygame.Surface, rect: pygame.Rect, status: str, text: str) -> None:
+    """Large status block: icon + word + explanation (meaning never conveyed by colour alone)."""
+    col = STATE_COLORS.get(status, TEXT_2)
+    pygame.draw.rect(surf, lerp_color(SURFACE_2, col, 0.18), rect, border_radius=ui.px(6))
+    pygame.draw.rect(surf, col, rect, 2, border_radius=ui.px(6))
+    x = rect.x + ui.px(12)
+    icon = STATE_ICONS.get(status, "")
+    if status in ("APPLIED", "PASS"):
+        x += draw_check(surf, x, rect.y + ui.px(6) + ui.line_h("metric") // 2, ui.px(16), col, max(2, ui.px(3))) + ui.px(8)
+    ui.text(surf, f"{icon + ' ' if icon else ''}{status}", (x, rect.y + ui.px(6)), "metric", col, max_w=rect.right - x - ui.px(8))
+    draw_wrapped(ui, surf, text, pygame.Rect(rect.x + ui.px(12), rect.y + ui.px(10) + ui.line_h("metric"), rect.w - ui.px(20),
+                                            rect.h - ui.line_h("metric") - ui.px(14)), "small", TEXT_2, max_lines=3)
+
+
+def transition_banner(ui: UI, surf: pygame.Surface, area: pygame.Rect, text: str, frac: float, accent: Color) -> None:
+    """Brief top-of-content indicator while a change is applied / signals settle."""
+    img = ui.render(text, "small", TEXT)
+    w = img.get_width() + ui.px(30)
+    r = pygame.Rect(area.centerx - w // 2, area.y - ui.px(17), w, ui.px(30))   # straddles header/content edge
+    pygame.draw.rect(surf, SURFACE_3, r, border_radius=ui.px(15))
+    pygame.draw.rect(surf, accent, r, 1, border_radius=ui.px(15))
+    surf.blit(img, img.get_rect(center=(r.centerx, r.centery - ui.px(2))))
+    pr = pygame.Rect(r.x + ui.px(14), r.bottom - ui.px(6), int((r.w - ui.px(28)) * max(0.0, min(1.0, frac))), ui.px(3))
+    pygame.draw.rect(surf, accent, pr, border_radius=2)
+
+
+def card_state_tag(ui: UI, surf: pygame.Surface, r: pygame.Rect, state: str, col: Color) -> int:
+    """State tag in the top-right of the highlighted scenario card (drawn check when APPLIED).
+    Returns the horizontal space it uses so the card title can be truncated before it."""
+    tag = {"APPLIED": "ACTIVE", "TIMEOUT": "! NOT ACKNOWLEDGED"}.get(state, f"{STATE_ICONS.get(state, '')} {state}".strip())
+    img = ui.render(tag, "section", col)
+    tx = r.right - ui.px(10) - img.get_width()
+    surf.blit(img, (tx, r.y + ui.px(8)))
+    used = img.get_width() + ui.px(16)
+    if state == "APPLIED":
+        draw_check(surf, tx - ui.px(22), r.y + ui.px(8) + img.get_height() // 2, ui.px(14), col, max(2, ui.px(3)))
+        used += ui.px(22)
+    return used
+
+
+def changed_param_frame(ui: UI, surf: pygame.Surface, sl: "Slider", state: str) -> None:
+    """Outline + caption around the slider whose parameter was just changed."""
+    col = STATE_COLORS.get(state, WARN)
+    top = sl.rect.y - ui.line_h("small") - ui.px(12)
+    bottom = sl.rect.bottom + ui.px(10) + ui.line_h("tiny") * (2 if sl.help_text else 1) + ui.px(8)
+    box = pygame.Rect(sl.rect.x - ui.px(8), top, sl.rect.w + ui.px(16), bottom - top)
+    pygame.draw.rect(surf, col, box, 2, border_radius=ui.px(6))
+    word = {"APPLIED": "CHANGED · confirmed by pipeline", "APPLYING": "CHANGED · applying…",
+            "LOCAL": "CHANGED · display only", "TIMEOUT": "! not acknowledged"}.get(state, state)
+    img = ui.render(word, "tiny", col)
+    pill = pygame.Rect(0, 0, min(box.w - ui.px(8), img.get_width() + ui.px(14)), img.get_height() + ui.px(4))
+    pill.center = (box.centerx, box.bottom)
+    pygame.draw.rect(surf, SURFACE_3, pill, border_radius=pill.h // 2)
+    pygame.draw.rect(surf, col, pill, 1, border_radius=pill.h // 2)
+    surf.blit(img, img.get_rect(center=pill.center), area=pygame.Rect(0, 0, pill.w - ui.px(8), img.get_height()))
+
+
+def param_feedback_text(pf: Dict) -> str:
+    if pf["state"] == "APPLIED":
+        changed = pf.get("changed") or []
+        only = changed == [pf["key"]]
+        return (f"CUSTOM — PARAMETERS UPDATED · {pf['text']} · confirmed by pipeline · "
+                + ("only this parameter changed" if only else "also changed: " + (", ".join(k for k in changed if k != pf["key"]) or "none detected")))
+    if pf["state"] == "APPLYING":
+        return f"CUSTOM — PARAMETERS UPDATED · {pf['text']} · waiting for pipeline confirmation…"
+    if pf["state"] == "LOCAL":
+        return f"{pf['text']} · display setting (applied in the dashboard only)"
+    return f"! {pf['text']} not acknowledged by the pipeline"
+
+
+def expected_observed(ui: UI, surf: pygame.Surface, rect: pygame.Rect, expected: str, observed: str,
+                      extra: Sequence[Tuple[str, str]] = ()) -> None:
+    """EXPECTED / OBSERVED (+ optional extra labelled rows) text block, clipped to rect."""
+    y = rect.y
+    rows = [("EXPECTED", expected, TEXT_2, 2), ("OBSERVED (live)", observed, TEXT, 2)] + [(l, t, TEXT, 1) for l, t in extra]
+    for lbl, txt, col, lines in rows:
+        if y + ui.line_h("section") + ui.line_h("small") > rect.bottom:
+            break
+        ui.text(surf, lbl, (rect.x, y), "section", MUTED)
+        y += ui.line_h("section")
+        n = max(1, min(lines, (rect.bottom - y) // max(1, ui.line_h("small"))))
+        draw_wrapped(ui, surf, txt, pygame.Rect(rect.x, y, rect.w, ui.line_h("small") * n), "small", col, max_lines=n)
+        y += ui.line_h("small") * n + ui.px(4)
+
+
+def local_view(obj):
+    """Read-only access to a MirrorProxy's shadow object without forwarding a command to the
+    pipeline (pure reads must not travel to the pipeline or advance the command sequence)."""
+    try:
+        return object.__getattribute__(obj, "_shadow")
+    except AttributeError:
+        return obj

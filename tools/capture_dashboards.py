@@ -45,6 +45,10 @@ if sim == "emg":
     tel.gesture_current = gs.current_gesture; tel.gesture_confidence = gs.confidence; tel.gesture_duration_ms = gs.duration_ms
     tel.scenario_name = sc.active_scenario; tel.samples_generated_total = 240000
     dash.runtime = dict(rt, samples=240000)
+    # In-process pipeline: acknowledge from the real controller (seq 0 = nothing forwarded). The
+    # classifier ran faster than real time here, so the live result honestly shows WAITING; the
+    # real-time feedback states are captured by tools/verify_scenario_feedback.py.
+    dash.tracker.request(sc.active_scenario, 0); dash.pipeline_feedback(sc.active_scenario, 0, dash._source_params())
     def draw():
         dash.draw(raw_buffer=snap["raw"], filtered_buffer=snap["filtered"], rectified_buffer=snap["rectified"], envelope_buffer=snap["envelope"],
                   features=snap["features"], spectral_metrics=snap["spectral"], telemetry=tel, gesture_state=gs, dt=1/30)
@@ -60,6 +64,8 @@ else:
     for _ in range(60): snap = wk.process_once(1/30)
     tel = PerformanceTracker().get_summary_strings()
     dash.runtime = rt
+    dash.tracker.request(sc.current_scenario, 0); dash.pipeline_feedback(sc.current_scenario, 0, sc.get_custom_parameters())
+    dash.tracker.t_applied -= 10.0   # 60 pipeline ticks (2 s of signal) already ran: past SETTLING
     def draw(): dash.draw(snap["raw"], snap["filtered"], snap["metrics"], tel, 1/30)
 for view in ("OVERVIEW", "SIGNALS", "SCENARIOS"):
     dash._on_nav_tab_click(view)

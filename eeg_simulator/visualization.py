@@ -20,6 +20,8 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 import pygame
 
+from scipy.signal import welch
+
 from config import BANDS, CHANNEL_NAMES, DISPLAY_SAMPLES, SAMPLE_RATE_HZ, UDP_HOST, UDP_PORT
 from scenarios import SCENARIO_DESCRIPTIONS, SCENARIO_LIST, SCENARIO_PRESETS, ScenarioController
 import ui_kit as K
@@ -35,6 +37,9 @@ CH_POSITION = {"Fp1": "left prefrontal", "Fp2": "right prefrontal", "C3": "left 
 UNITY_ROLE = {"alpha": "→ Deformation", "beta": "→ Material Glow and Light", "delta": "not mapped", "theta": "not mapped"}
 EEG_SCALE_UV = 60.0
 WINDOW_SEC = DISPLAY_SAMPLES / SAMPLE_RATE_HZ
+QUALITY_SAMPLES = int(1.5 * SAMPLE_RATE_HZ)
+HF_SHARE_LIMIT = 0.20
+SLOW_EXCURSION_UV = 60.0
 SCEN_SHORT = {"NOISY ENVIRONMENT": "NOISY ENV", "MOTION ARTIFACT": "MOTION ARTIFACT"}
 
 CUSTOM_DEFS = [  # key, label, min, max, unit, group
@@ -57,24 +62,56 @@ CUSTOM_HELP = {
 
 
 def signal_quality(raw: np.ndarray, filtered: np.ndarray) -> Tuple[str, str]:
-    """Display-side quality heuristic over the last 0.5 s (not transmitted to Unity).
-    INVALID: a flat (< 0.5 uV RMS) or non-finite channel. DEGRADED: out-of-band residual
-    (raw - filtered) dominates (> 50 % of raw variance) or peaks above 150 uV."""
+    """Display-side quality heuristic (not transmitted to Unity). Thresholds were set from
+    measurements of all 8 scenarios through the real generator (SCENARIO_FEEDBACK_REPORT.md):
+      INVALID  - non-finite samples, or a flat channel (< 0.5 uV RMS filtered, last 0.5 s).
+      DEGRADED - high-frequency share > 0.20: power >= 45 Hz / power >= 0.5 Hz of the raw signal
+                 over the last 1.5 s (clean scenarios <= 0.04, NOISY ENVIRONMENT >= 0.45); or
+               - slow excursion > 60 uV: largest |0.25 s moving average| of the mean-removed raw
+                 signal (clean scenarios <= 26 uV, MOTION ARTIFACT transients 100-320 uV)."""
     n = int(0.5 * SAMPLE_RATE_HZ)
-    r = np.asarray(raw)[:, -n:]
-    f = np.asarray(filtered)[:, -n:]
-    if not np.all(np.isfinite(r)):
+    r_all = np.asarray(raw)
+    if not np.all(np.isfinite(r_all[:, -QUALITY_SAMPLES:])):
         return "INVALID", "non-finite samples"
+    f = np.asarray(filtered)[:, -n:]
     rms = np.sqrt(np.mean(f ** 2, axis=1))
     flat = [CHANNEL_NAMES[i] for i, v in enumerate(rms) if v < 0.5]
     if flat:
-        return "INVALID", "flat channel: " + ", ".join(flat)
-    resid = np.var(r - f, axis=1) / np.maximum(np.var(r, axis=1), 1e-9)
-    if np.max(resid) > 0.5:
-        return "DEGRADED", f"out-of-band residual ratio {np.max(resid):.2f} (limit 0.50)"
-    if np.max(np.abs(f)) > 150.0:
-        return "DEGRADED", f"artifact peak {np.max(np.abs(f)):.0f} µV"
+        return "INVALID", "flat channel: " + ", ".join(flat) + " (< 0.5 µV RMS)"
+    r = r_all[:, -QUALITY_SAMPLES:]
+    freqs, pxx = welch(r, fs=SAMPLE_RATE_HZ, nperseg=min(256, r.shape[1]), axis=1)
+    total = np.sum(pxx[:, freqs >= 0.5], axis=1)
+    hf = np.sum(pxx[:, freqs >= 45.0], axis=1) / np.maximum(total, 1e-12)
+    if np.max(hf) > HF_SHARE_LIMIT:
+        ch = CHANNEL_NAMES[int(np.argmax(hf))]
+        return "DEGRADED", f"{ch}: high-frequency noise share {np.max(hf):.2f} (limit {HF_SHARE_LIMIT:.2f})"
+    k = int(0.25 * SAMPLE_RATE_HZ)
+    centred = r - r.mean(axis=1, keepdims=True)
+    slow = np.array([np.max(np.abs(np.convolve(c, np.ones(k) / k, mode="valid"))) for c in centred])
+    if np.max(slow) > SLOW_EXCURSION_UV:
+        ch = CHANNEL_NAMES[int(np.argmax(slow))]
+        return "DEGRADED", f"{ch}: movement excursion {np.max(slow):.0f} µV (limit {SLOW_EXCURSION_UV:.0f} µV)"
     return "VALID", "all 4 channels within range"
+
+
+# Scenario feedback -----------------------------------------------------------------------
+SETTLE_S = 2.5          # 1.5 s Welch window + band-power smoothing (measured: shares stable after ~2 s)
+BASELINE_MARGIN = 0.05
+EVAL_TAU_S = 0.75       # smoothing of band shares used for the PASS/WAITING decision  # band share must exceed the REST baseline by >= 5 percentage points
+DOMINANT = {"HIGH ALPHA": "alpha", "HIGH BETA": "beta", "HIGH THETA": "theta"}
+EEG_EXPECT = {
+    "REST": "Alpha is the dominant band (resting rhythm). Recorded as the REST baseline used for comparison.",
+    "HIGH ALPHA": "Alpha becomes the dominant band and rises at least 5 percentage points above the REST baseline.",
+    "HIGH BETA": "Beta becomes the dominant band and rises at least 5 percentage points above the REST baseline.",
+    "HIGH THETA": "Theta becomes the dominant band and rises at least 5 percentage points above the REST baseline.",
+    "NOISY ENVIRONMENT": "Broadband noise and 50 Hz pickup: signal quality DEGRADED (high-frequency share above 20 %).",
+    "MOTION ARTIFACT": "Large slow movement excursions: signal quality DEGRADED (movement) while they occur.",
+    "SIGNAL LOSS": "A detached (flat) channel: signal quality INVALID.",
+    "CUSTOM": "Depends on the 7 custom parameters. The observed response is shown; there is no fixed expectation.",
+}
+STATE_TEXT = {"SELECTED": "Request sent to the pipeline.",
+              "APPLYING": "Waiting for a pipeline snapshot that confirms the change.",
+              "TIMEOUT": "Not acknowledged within 2 s. The previous scenario may still be active."}
 
 
 class Dashboard:
@@ -128,7 +165,7 @@ class Dashboard:
             self.scenario_buttons.append(b)
 
         # Seven independent custom parameter sliders (keys preserved)
-        curr = scenario_ctrl.get_custom_parameters()
+        curr = K.local_view(scenario_ctrl).get_custom_parameters()
         self.sliders: Dict[str, Slider] = {}
         for k, lbl, mn, mx, unit, _ in CUSTOM_DEFS:
             fmt = "{:.2f}" if unit == "×" else "{:.1f}"
@@ -136,6 +173,19 @@ class Dashboard:
                                      callback=lambda v, key=k: self._on_custom_param(key, v), param_id=k, fmt=fmt,
                                      help_text=CUSTOM_HELP.get(k, ""))
         self._sync_sliders_to_scenario(scenario_ctrl.current_scenario)
+        # Scenario feedback: APPLIED only from pipeline snapshots (pipeline_feedback()).
+        self.tracker = K.ScenarioTracker(scenario_ctrl.current_scenario)
+        self.sent_seq = lambda: 0          # main.py: number of commands forwarded to the pipeline
+        self.param_fb: Optional[Dict] = None
+        self._acked_params: Optional[Dict[str, float]] = None
+        self._applied_mark: Optional[float] = None
+        self._degraded_seen = False
+        self._rel_ema: Dict[str, float] = {}
+        self._last_clean: Optional[str] = None
+        self._bl_sum: Dict[str, float] = {}
+        self._bl_n = 0
+        self.baseline: Optional[Dict[str, float]] = None
+        self.evaluation: Dict = {"status": "APPLYING", "observed": "", "detail": ""}
         self.resize(surface.get_size())
 
     # ------------------------------------------------------------------ public API
@@ -193,18 +243,19 @@ class Dashboard:
         pygame.event.post(pygame.event.Event(pygame.QUIT))
 
     def _sync_sliders_to_scenario(self, scen: str) -> None:
-        vals = self.scenario_ctrl.get_custom_parameters() if scen == "CUSTOM" else SCENARIO_PRESETS.get(scen, {})
+        vals = K.local_view(self.scenario_ctrl).get_custom_parameters() if scen == "CUSTOM" else SCENARIO_PRESETS.get(scen, {})
         for k, s in self.sliders.items():
             if k in vals:
                 s.set_value(vals[k])
             s.is_highlighted = scen == "CUSTOM"
 
-    def _select_scenario(self, scen_name: str) -> None:
+    def _select_scenario(self, scen_name: str, source: str = "dashboard") -> None:
         self.scenario_ctrl.apply_scenario(scen_name)
+        self.tracker.request(scen_name, self.sent_seq(), source)
         for b in self.scenario_buttons:
             b.active = b.target_scenario == scen_name
         self._sync_sliders_to_scenario(scen_name)
-        self.toast.show(f"Scenario: {scen_name}")
+        self.toast.show(f"SCENARIO SELECTED: {scen_name} — applying…", 1.5)
 
     def _on_custom_param(self, key: str, val: float) -> None:
         """Independent update: only `key` changes; switches to CUSTOM if needed."""
@@ -214,9 +265,57 @@ class Dashboard:
                 b.active = b.target_scenario == "CUSTOM"
             for s in self.sliders.values():
                 s.is_highlighted = True
+            self.tracker.request("CUSTOM", self.sent_seq(), "slider")
         self.scenario_ctrl.set_custom_parameter(key, val)
         if key in self.sliders:
             self.sliders[key].set_value(val)
+        self._param_changed(key, val)
+
+    def _param_changed(self, key: str, val: float) -> None:
+        """Immediate 'CUSTOM — PARAMETERS UPDATED' feedback; confirmed later by the pipeline."""
+        d = next(x for x in CUSTOM_DEFS if x[0] == key)
+        fmt = "{:.2f}" if d[4] == "×" else "{:.1f}"
+        prev = self.param_fb
+        before = prev["before"] if (prev and prev["key"] == key and prev["state"] == "APPLYING") else self._acked_params
+        self.param_fb = {"key": key, "label": d[1], "value": float(val), "text": f"{d[1]} {fmt.format(val)} {d[4]}",
+                         "need": self.sent_seq(), "state": "APPLYING", "t": K.time.monotonic(), "before": before,
+                         "changed": None}
+        self.toast.show(f"CUSTOM — PARAMETERS UPDATED: {self.param_fb['text']} (applying…)", 1.5)
+
+    # ------------------------------------------------------------------ pipeline acknowledgement
+    def pipeline_feedback(self, scenario: Optional[str], cmd_seq: Optional[int],
+                          params: Optional[Dict[str, float]] = None) -> None:
+        """Called once per frame with the pipeline snapshot's scenario, command sequence number
+        and custom parameters. This is the only path that can mark a change APPLIED."""
+        tr = self.tracker
+        tr.feedback(scenario, cmd_seq)
+        for msg, err in tr.notices:
+            self.toast.show(msg, 3.0 if err else 2.4, "error" if err else "success")
+        tr.notices.clear()
+        if tr.state == "APPLIED" and tr.t_applied != self._applied_mark:
+            self._applied_mark = tr.t_applied
+            self._degraded_seen = False
+            self._last_clean = None
+            if tr.source == "external":   # keep cards/sliders consistent with the pipeline
+                for b in self.scenario_buttons:
+                    b.active = b.target_scenario == tr.applied
+                self._sync_sliders_to_scenario(tr.applied)
+        seq = int(cmd_seq or 0)
+        pf = self.param_fb
+        if pf is not None and pf["state"] == "APPLYING":
+            want = K.local_view(self.scenario_ctrl).get_custom_parameters()
+            if params is not None and seq >= pf["need"] and all(abs(params.get(k, 1e18) - v) <= 1e-6 for k, v in want.items()):
+                before = pf["before"] or {}
+                pf["changed"] = [k for k in params if k in before and abs(params[k] - before[k]) > 1e-6]
+                pf["state"], pf["t"] = "APPLIED", K.time.monotonic()
+                only = pf["changed"] == [pf["key"]]
+                self.toast.show(f"CUSTOM — PARAMETERS UPDATED: {pf['text']}" + ("" if only else " (other parameters changed)"),
+                                2.4, "success" if only else "error")
+            elif K.time.monotonic() - pf["t"] > K.ScenarioTracker.TIMEOUT_S:
+                pf["state"] = "TIMEOUT"
+                self.toast.show(f"PARAMETER NOT ACKNOWLEDGED: {pf['text']}", 3.0, "error")
+        if params is not None and seq >= self.sent_seq():
+            self._acked_params = dict(params)
 
     # ------------------------------------------------------------------ events
     def handle_event(self, event: pygame.event.Event) -> bool:
@@ -263,7 +362,7 @@ class Dashboard:
             elif pygame.K_1 <= k <= pygame.K_8:
                 idx = k - pygame.K_1
                 if idx < len(SCENARIO_LIST):
-                    self._select_scenario(SCENARIO_LIST[idx])
+                    self._select_scenario(SCENARIO_LIST[idx], "keyboard")
             return True
 
         # Sliders: one active slider captures the drag (hit-boxes never overlap).
@@ -287,7 +386,7 @@ class Dashboard:
         if event.type == pygame.MOUSEBUTTONUP and event.button == 1:
             for r, name in self.scenario_rows:
                 if r.collidepoint(event.pos):
-                    self._select_scenario(name)
+                    self._select_scenario(name, "mouse")
                     return True
         return False
 
@@ -335,7 +434,7 @@ class Dashboard:
             self.r_psd, self.r_table = K.split_v(right, [0.5, 0.5], g)
         else:
             self.r_scen, right = K.split_h(c, [0.38, 0.62], g)
-            self.r_custom, self.r_live = K.split_v(right, [0.64, 0.36], g)
+            self.r_custom, self.r_live = K.split_v(right, [0.5, 0.5], g)
         # exit dialog buttons
         dw, dh = ui.px(420), ui.px(170)
         self.rect_exit_dialog = pygame.Rect((w - dw) // 2, (h - dh) // 2, dw, dh)
@@ -364,6 +463,7 @@ class Dashboard:
             return
         rt = self._runtime(telemetry)
         quality = signal_quality(raw_buffer, filtered_buffer)
+        self.evaluation = self._evaluate(metrics, quality, dt)
         self._draw_header(rt, quality)
         if self.active_view == "OVERVIEW":
             self._draw_brain(self.r_brain, metrics)
@@ -380,6 +480,7 @@ class Dashboard:
             self._draw_scenarios(self.r_scen)
             self._draw_custom(self.r_custom)
             self._draw_live_summary(self.r_live, metrics, quality)
+        self._draw_transition()
         self._draw_footer(rt, metrics)
         if self.show_debug:
             self._draw_debug(metrics, raw_buffer, rt)
@@ -432,11 +533,13 @@ class Dashboard:
         # status strip (row 2): chips dropped right-to-left before they could overlap
         y2 = self.row1_h
         ch = ui.px(28)
+        ev = self.evaluation
         chips = [
+            ("SCENARIO", self.tracker.badge(), self.tracker.state),
+            ("RESPONSE", ev["status"], ev["status"]),
             ("SERVICE", "RUNNING", "RUNNING"),
             ("UDP SENDER", f"{rt['sender_state']} · {rt['send_rate']:.1f} packets/s" if rt["udp_active"] else rt["sender_state"], rt["sender_state"]),
             ("SIGNAL QUALITY", quality[0], quality[0]),
-            ("SCENARIO", self.scenario_ctrl.current_scenario, "NEUTRAL"),
             ("SIMULATION", "PAUSED" if self.is_paused else "RUNNING", "PAUSED" if self.is_paused else "RUNNING"),
             ("PIPELINE", f"{rt['pipeline_hz']:.1f} Hz feature update" if rt["pipeline_hz"] else "30 Hz feature update", "NEUTRAL"),
         ]
@@ -447,6 +550,99 @@ class Dashboard:
                 break
             K.chip(ui, s, x, y2, lbl, val, st, ch)
             x += wneed + ui.px(8)
+
+    # -- scenario response evaluation ---------------------------------------------------
+    def _evaluate(self, metrics: Dict, quality: Tuple[str, str], dt: float = 1 / 30) -> Dict:
+        """Compare the observed response with the scenario's expectation. Never evaluates
+        before the pipeline acknowledged the scenario, and reports SETTLING (not failure)
+        while the 1.5 s analysis window still contains the previous scenario."""
+        tr = self.tracker
+        name = tr.requested
+        raw_rel = metrics.get("relative_powers", {}) or {}
+        # Evaluate on band shares smoothed over ~0.75 s so a single noisy update cannot flip
+        # PASS <-> WAITING (the displayed live values stay unsmoothed).
+        # Windows containing an artifact (quality not VALID) are excluded from the smoothing.
+        a = min(1.0, dt / EVAL_TAU_S)
+        if raw_rel and (quality[0] == "VALID" or not self._rel_ema):
+            self._rel_ema = {b: (1 - a) * self._rel_ema.get(b, raw_rel.get(b, 0.0)) + a * raw_rel.get(b, 0.0) for b in BAND_ORDER}
+        rel = self._rel_ema
+        dom = max(BAND_ORDER, key=lambda b: rel.get(b, 0.0)) if rel else None
+        shares = " · ".join(f"{BAND_SYMBOL[b]} {rel.get(b, 0) * 100:.1f} %" for b in BAND_ORDER)
+        base_obs = f"Dominant band {BAND_NAMES.get(dom, '—')} · quality {quality[0]}"
+        if tr.state != "APPLIED":
+            return {"status": tr.state, "observed": base_obs, "detail": STATE_TEXT.get(tr.state, "")}
+        t = tr.since_applied()
+        if quality[0] == "DEGRADED" and t >= 0.5:
+            self._degraded_seen = True
+        if t < SETTLE_S:
+            return {"status": "SETTLING", "observed": base_obs,
+                    "detail": f"Signals settling {t:.1f} / {SETTLE_S:.1f} s (1.5 s analysis window + smoothing). Not evaluated yet."}
+        late = t > SETTLE_S + 3.0   # still not matching 3 s after settling -> mismatch
+        if name == "CUSTOM":
+            return {"status": "OBSERVED", "observed": f"{base_obs} · {shares}",
+                    "detail": "No fixed expectation for custom parameters; observed response only."}
+        if quality[0] == "INVALID" and name != "SIGNAL LOSS":
+            return {"status": "INVALID", "observed": f"Quality INVALID: {quality[1]}", "detail": "Signal invalid; band shares not meaningful."}
+        if quality[0] == "DEGRADED" and (name == "REST" or name in DOMINANT):
+            # Transient artifact (e.g. the simulated blinks REST/band scenarios contain): band
+            # shares are contaminated, so the last clean decision is held instead of re-judged.
+            held = self._last_clean or "WAITING"
+            return {"status": held, "observed": f"Transient artifact, quality DEGRADED ({quality[1]}); band shares paused",
+                    "detail": "Holding the last result from artifact-free data." if self._last_clean else "Waiting for artifact-free data."}
+        if name == "REST":
+            ok = dom == "alpha"
+            if ok and quality[0] == "VALID":
+                for b in BAND_ORDER:
+                    self._bl_sum[b] = self._bl_sum.get(b, 0.0) + rel.get(b, 0.0)
+                self._bl_n += 1
+                if self._bl_n > 600:     # keep a recent baseline (~20 s at 30 Hz)
+                    self._bl_sum = {b: v * 0.5 for b, v in self._bl_sum.items()}
+                    self._bl_n //= 2
+                self.baseline = {b: v / self._bl_n for b, v in self._bl_sum.items()}
+            obs = f"α {rel.get('alpha', 0) * 100:.1f} % · dominant {BAND_NAMES.get(dom, '—')}"
+            self._last_clean = "PASS" if ok else ("MISMATCH" if late else "WAITING")
+            return {"status": self._last_clean, "observed": obs,
+                    "detail": "REST baseline recorded." if ok else "Alpha not dominant yet."}
+        if name in DOMINANT:
+            b = DOMINANT[name]
+            share = rel.get(b, 0.0)
+            base = self.baseline
+            if base:
+                d = share - base[b]
+                obs = f"{BAND_SYMBOL[b]} {share * 100:.1f} % vs REST {base[b] * 100:.1f} % ({d * 100:+.1f} pp) · dominant {BAND_NAMES.get(dom, '—')}"
+                ok = dom == b and d >= BASELINE_MARGIN
+            else:
+                obs = f"{BAND_SYMBOL[b]} {share * 100:.1f} % · dominant {BAND_NAMES.get(dom, '—')} (no REST baseline yet: select REST once)"
+                ok = dom == b
+            self._last_clean = "PASS" if ok else ("MISMATCH" if late else "WAITING")
+            return {"status": self._last_clean, "observed": obs,
+                    "detail": "Matches the expectation." if ok else f"{BAND_NAMES[b]} is not yet dominant / above baseline."}
+        if name == "NOISY ENVIRONMENT":
+            ok = quality[0] == "DEGRADED"
+        elif name == "MOTION ARTIFACT":
+            ok = self._degraded_seen
+        else:   # SIGNAL LOSS
+            ok = quality[0] == "INVALID"
+        obs = f"Quality {quality[0]}: {quality[1]}"
+        if name == "MOTION ARTIFACT" and ok and quality[0] != "DEGRADED":
+            obs = f"Quality DEGRADED seen since apply (now {quality[0]}: the artifact is intermittent)"
+        return {"status": "PASS" if ok else ("MISMATCH" if late else "WAITING"), "observed": obs,
+                "detail": "Matches the expectation." if ok else "Expected quality state not observed yet."}
+
+    def _draw_transition(self) -> None:
+        tr = self.tracker
+        now = K.time.monotonic()
+        if tr.state in ("SELECTED", "APPLYING"):
+            K.transition_banner(self.ui, self.surface, self.rect_content,
+                                f"APPLYING {tr.requested} … waiting for pipeline acknowledgement",
+                                (now - tr.t_request) / tr.TIMEOUT_S, K.WARN)
+        elif tr.state == "TIMEOUT":
+            K.transition_banner(self.ui, self.surface, self.rect_content,
+                                f"! {tr.requested} NOT ACKNOWLEDGED by the pipeline (2 s timeout)", 1.0, K.BAD)
+        elif tr.state == "APPLIED" and tr.since_applied() < SETTLE_S:
+            K.transition_banner(self.ui, self.surface, self.rect_content,
+                                f"{tr.requested} APPLIED · signals settling {tr.since_applied():.1f} / {SETTLE_S:.1f} s",
+                                tr.since_applied() / SETTLE_S, K.GOOD)
 
     def _draw_footer(self, rt: Dict, metrics: Dict) -> None:
         ui, s = self.ui, self.surface
@@ -737,14 +933,17 @@ class Dashboard:
         c = K.panel(ui, s, rect, "Scenarios (synthetic stimuli)", right="keys 1–8", accent=THEME.accent)
         rows = K.split_v(c, [1] * len(SCENARIO_LIST), ui.px(6))
         self.scenario_rows = []
-        cur = self.scenario_ctrl.current_scenario
+        tr = self.tracker
         for i, (name, r) in enumerate(zip(SCENARIO_LIST, rows)):
-            active = name == cur
-            pygame.draw.rect(s, K.lerp_color(K.SURFACE_2, THEME.accent, 0.16) if active else K.SURFACE_2, r, border_radius=ui.px(6))
+            active = name == tr.requested
+            col = K.STATE_COLORS.get(tr.state, THEME.accent) if active else THEME.accent
+            pygame.draw.rect(s, K.lerp_color(K.SURFACE_2, col, 0.18) if active else K.SURFACE_2, r, border_radius=ui.px(6))
+            tag_w = 0
             if active:
-                pygame.draw.rect(s, THEME.accent, r, 1, border_radius=ui.px(6))
-            ui.text(s, str(i + 1), (r.x + ui.px(12), r.y + ui.px(6)), "body_b", THEME.accent if active else K.MUTED)
-            ui.text(s, name, (r.x + ui.px(34), r.y + ui.px(6)), "body_b", K.TEXT, max_w=r.w - ui.px(44))
+                pygame.draw.rect(s, col, r, 3, border_radius=ui.px(6))
+                tag_w = K.card_state_tag(ui, s, r, tr.state, col)
+            ui.text(s, str(i + 1), (r.x + ui.px(12), r.y + ui.px(6)), "body_b", col if active else K.MUTED)
+            ui.text(s, name, (r.x + ui.px(34), r.y + ui.px(6)), "body_b", K.TEXT, max_w=r.w - ui.px(44) - tag_w)
             desc = SCENARIO_DESCRIPTIONS.get(name, "Independent custom parameters." if name == "CUSTOM" else "")
             K.draw_wrapped(ui, s, desc, pygame.Rect(r.x + ui.px(34), r.y + ui.px(8) + ui.line_h("body_b"), r.w - ui.px(44),
                                                     r.h - ui.line_h("body_b") - ui.px(10)), "tiny", K.TEXT_2, max_lines=2)
@@ -773,8 +972,10 @@ class Dashboard:
     def _draw_custom(self, rect: pygame.Rect) -> None:
         ui, s = self.ui, self.surface
         is_custom = self.scenario_ctrl.current_scenario == "CUSTOM"
-        c = K.panel(ui, s, rect, "Custom parameters (7 independent controls)",
-                    right="CUSTOM active" if is_custom else "moving a control switches to CUSTOM",
+        pf = self.param_fb
+        recent = pf is not None and K.time.monotonic() - pf["t"] < 4.0
+        right = ("CUSTOM — PARAMETERS UPDATED" if recent else "CUSTOM active") if is_custom else "moving a control switches to CUSTOM"
+        c = K.panel(ui, s, rect, "Custom parameters (7 independent controls)", right=right,
                     accent=THEME.accent, right_color=K.GOOD if is_custom else K.MUTED)
         self._layout_sliders()
         for row, title in zip(self._custom_rows(), ("BAND AMPLITUDES (µV)", "ENVIRONMENT & ARTIFACTS")):
@@ -782,19 +983,37 @@ class Dashboard:
             ui.text(s, title, (row.x + ui.px(10), row.y + ui.px(8)), "section", K.TEXT_2)
         for sl in self.sliders.values():
             sl.draw(ui, s, THEME.accent)
+        pf = self.param_fb
+        if pf is not None and K.time.monotonic() - pf["t"] < 4.0 and pf["key"] in self.sliders:
+            K.changed_param_frame(ui, s, self.sliders[pf["key"]], pf["state"])
         note = "Each control changes only its own parameter. Selecting another scenario restores that scenario's preset; CUSTOM values are kept."
         K.draw_wrapped(ui, s, note, pygame.Rect(c.x, c.bottom - ui.line_h("tiny") * 2, c.w, ui.line_h("tiny") * 2), "tiny", K.MUTED)
 
     def _draw_live_summary(self, rect: pygame.Rect, metrics: Dict, quality: Tuple[str, str]) -> None:
         ui, s = self.ui, self.surface
-        c = K.panel(ui, s, rect, "Live result", right=f"quality {quality[0]}", accent=THEME.accent,
+        tr, ev = self.tracker, self.evaluation
+        c = K.panel(ui, s, rect, f"Live response · {tr.requested}", right=f"signal quality {quality[0]}", accent=THEME.accent,
                     right_color=K.STATE_COLORS.get(quality[0], K.MUTED))
+        bands_h = ui.line_h("small") + ui.line_h("metric") + ui.px(12)
+        pf = self.param_fb
+        show_pf = pf is not None and tr.requested == "CUSTOM" and K.time.monotonic() - pf["t"] < 8.0
+        pf_h = ui.line_h("small") + ui.px(6) if show_pf else 0
+        top = pygame.Rect(c.x, c.y, c.w, c.h - bands_h - pf_h - ui.px(8))
+        left, right = K.split_h(top, [0.34, 0.66], ui.px(14))
+        K.status_chip(ui, s, left, ev["status"], ev["detail"])
+        K.expected_observed(ui, s, right, EEG_EXPECT.get(tr.requested, ""), ev["observed"])
+        if show_pf:
+            ui.text(s, K.param_feedback_text(pf), (c.x, top.bottom + ui.px(4)), "small",
+                    K.STATE_COLORS.get(pf["state"], K.WARN), max_w=c.w)
+        by = c.bottom - bands_h
         rel = metrics.get("relative_powers", {})
-        cols = K.split_h(c, [1, 1, 1, 1, 1.2], ui.px(12))
+        cols = K.split_h(pygame.Rect(c.x, by, c.w, bands_h), [1, 1, 1, 1, 1.2], ui.px(12))
+        base = self.baseline
         for b, r in zip(BAND_ORDER, cols):
-            ui.text(s, f"{BAND_SYMBOL[b]} {BAND_NAMES[b]}", (r.x, r.y), "small", BAND_COLORS[b])
+            lbl = f"{BAND_SYMBOL[b]} {BAND_NAMES[b]}" + (f" · REST {base[b] * 100:.0f} %" if base else "")
+            ui.text(s, lbl, (r.x, r.y), "small", BAND_COLORS[b], max_w=r.w)
             ui.text(s, f"{rel.get(b, 0) * 100:.1f} %", (r.x, r.y + ui.line_h("small")), "metric", K.TEXT)
-            K.meter(ui, s, pygame.Rect(r.x, r.y + ui.line_h("small") + ui.line_h("metric") + ui.px(4), r.w, ui.px(8)), rel.get(b, 0), BAND_COLORS[b])
+            K.meter(ui, s, pygame.Rect(r.x, r.y + ui.line_h("small") + ui.line_h("metric") + ui.px(2), r.w, ui.px(6)), rel.get(b, 0), BAND_COLORS[b])
         r = cols[-1]
         ui.text(s, "Activity Index", (r.x, r.y), "small", K.TEXT_2)
         ui.text(s, f"{metrics.get('activity_index', 0):.3f}", (r.x, r.y + ui.line_h("small")), "metric", THEME.accent)

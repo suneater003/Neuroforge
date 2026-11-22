@@ -135,7 +135,7 @@ The EEG full-scale range adapts (±50/100/200/400 µV) and is shared by all four
 
 **EMG signal-quality threshold.** The out-of-band residual ratio (var(raw − filtered) / var(raw), measured over 0.5 s) is at most 0.33 for every normal scenario, and at least 0.57 for motion artifact, mains interference and poor contact. A threshold of 0.50 therefore separates DEGRADED from VALID. INVALID comes from the generator's validity flag.
 
-**EEG signal quality.** INVALID means a flat channel (below 0.5 µV RMS) or non-finite samples. DEGRADED means the residual ratio exceeds 0.50, or a peak exceeds 150 µV. Verified results: REST → VALID; NOISY ENVIRONMENT → DEGRADED; SIGNAL LOSS → INVALID (flat Fp2).
+**EEG signal quality.** INVALID means a flat channel (below 0.5 µV RMS) or non-finite samples. DEGRADED means the residual ratio exceeds 0.50, or a peak exceeds 150 µV. Verified results: REST → VALID; NOISY ENVIRONMENT → DEGRADED; SIGNAL LOSS → INVALID (flat Fp2). *Superseded:* this rule produced false DEGRADED readings in clean scenarios (drift below 0.5 Hz dominates the residual). It was replaced by a high-frequency-share and movement-excursion rule; see `SCENARIO_FEEDBACK_REPORT.md` §3.
 
 ## 5. Changed files
 

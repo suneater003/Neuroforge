@@ -68,6 +68,31 @@ SCEN_TITLE = {"LIGHT CONTRACTION": "FLEXOR CONTRACTION", "STRONG BOTH": "CO-CONT
               "SUSTAINED CONTRACTION": "SUSTAINED CLENCH"}
 
 
+# Live-result rules per scenario, derived from the measured outputs above (real chain, 8 s each).
+# kind: "current"  -> the current classifier state must be in the set;
+#       "event"    -> a confirmed event (or the current state) in the set after the change;
+#       "repeat"   -> at least two confirmed events in the set after the change;
+#       "quality"  -> the given signal-quality state is observed and no gesture events fire.
+EMG_RULES = {
+    "RELAXED": ("current", {"REST"}), "LIGHT CONTRACTION": ("event", {"FLEXOR_ACTIVATION"}),
+    "EXTENSOR CONTRACTION": ("event", {"EXTENSOR_ACTIVATION"}), "STRONG BOTH": ("event", {"HAND_CLENCH"}),
+    "SUSTAINED CONTRACTION": ("event", {"HAND_CLENCH"}), "INTERMITTENT CONTRACTION": ("repeat", {"FLEXOR_ACTIVATION"}),
+    "DOUBLE CLENCH": ("event", {"DOUBLE_CLENCH"}), "FATIGUE-LIKE SIMULATION": ("event", {"HAND_CLENCH"}),
+    "MOTION ARTIFACT": ("quality", "DEGRADED"), "50 Hz MAINS INTERFERENCE": ("quality", "DEGRADED"),
+    "POOR ELECTRODE CONTACT": ("quality", "DEGRADED"), "SIGNAL LOSS": ("quality", "INVALID"),
+}
+# Seconds after acknowledgement before a missing response is reported as MISMATCH (WAITING before).
+EMG_WINDOW = {"INTERMITTENT CONTRACTION": 9.0, "DOUBLE CLENCH": 7.5}
+EMG_WINDOW_DEFAULT = 3.5
+EMG_SETTLE_S = 0.6   # quality uses the last 0.5 s, so nothing is judged before it holds only new data
+GESTURE_EVENTS = ("FLEXOR_ACTIVATION", "EXTENSOR_ACTIVATION", "HAND_CLENCH", "DOUBLE_CLENCH")
+STATE_TEXT = {"SELECTED": "Request sent to the pipeline.",
+              "APPLYING": "Waiting for a pipeline snapshot that confirms the change.",
+              "TIMEOUT": "Not acknowledged within 2 s. The previous scenario may still be active."}
+PARAM_LABEL = {"ch1": "CH1 flexor activation", "ch2": "CH2 extensor activation", "noise": "Noise floor",
+               "mains": "50 Hz mains", "artifact": "Motion artifact", "scale": "Oscilloscope range"}
+
+
 def unity_mapping(gesture: str, duration_ms: float, profile: str) -> Tuple[str, str]:
     """(menu command, continuous-mode effect) the studio applies to a recognised gesture."""
     imm = profile != "Classic"
@@ -194,6 +219,16 @@ class Dashboard:
         self.slider_artifact = Slider("Motion artifact", 0.0, 2.0, src.artifact_strength, "×", lambda v: src.set_parameters(artifact_strength=v), "artifact", "{:.2f}", "movement artifact gain")
         self.slider_scale = Slider("Oscilloscope range", 100.0, 600.0, self.voltage_scale_uv, "µV", self._on_scale_slider, "scale", "{:.0f}", "display only (±)")
         self.sliders = [self.slider_ch1_act, self.slider_ch2_act, self.slider_noise, self.slider_mains, self.slider_artifact, self.slider_scale]
+        for sl in self.sliders:   # every control reports which parameter it changed
+            sl.callback = (lambda v, sl=sl, cb=sl.callback: (cb(v), self._param_changed(sl, v)))
+        # Scenario feedback: APPLIED only from pipeline snapshots (pipeline_feedback()).
+        self.tracker = K.ScenarioTracker(scenario_ctrl.active_scenario)
+        self.sent_seq = lambda: 0          # main.py: number of commands forwarded to the pipeline
+        self.param_fb: Optional[Dict] = None
+        self._acked_params: Optional[Dict[str, float]] = None
+        self._applied_mark: Optional[float] = None
+        self._quality_seen: set = set()
+        self.evaluation: Dict = {"status": "APPLYING", "observed": "", "detail": "", "event": None}
         self._update_scenario_button_states()
         self.resize(surface.get_size())
 
@@ -217,6 +252,7 @@ class Dashboard:
     def reset_simulation(self) -> None:
         self.source.reset()
         self.scenario_ctrl.apply_scenario("RELAXED")
+        self.tracker.request("RELAXED", self.sent_seq(), "reset")
         self.is_paused = False
         self.btn_pause.active = False
         self.btn_pause.text = "Pause"
@@ -224,11 +260,12 @@ class Dashboard:
         self._update_scenario_button_states()
         self.trigger_toast("Reset to RELAXED scenario")
 
-    def select_scenario(self, scenario_key: str) -> None:
+    def select_scenario(self, scenario_key: str, source: str = "dashboard") -> None:
         self.scenario_ctrl.apply_scenario(scenario_key)
+        self.tracker.request(scenario_key, self.sent_seq(), source)
         self._update_scenario_button_states()
         self._sync_sliders()
-        self.trigger_toast(f"Scenario: {scenario_key}")
+        self.trigger_toast(f"SCENARIO SELECTED: {scenario_key} — applying…", 1.5)
 
     def _update_scenario_button_states(self) -> None:
         is_custom = self.scenario_ctrl.active_scenario == "CUSTOM"
@@ -245,15 +282,136 @@ class Dashboard:
         self.slider_mains.set_value(src.mains_50hz_amp_uv)
         self.slider_artifact.set_value(src.artifact_strength)
 
-    def _on_ch1_slider(self, val: float) -> None:
+    def _to_custom(self) -> None:
+        was = self.scenario_ctrl.active_scenario
         self.scenario_ctrl.active_scenario = "CUSTOM"
         self.source.active_scenario = "CUSTOM"
+        if was != "CUSTOM":
+            self.tracker.request("CUSTOM", self.sent_seq(), "slider")
+
+    def _source_params(self) -> Dict[str, float]:
+        src = self.source
+        return {"ch1": float(src.target_activation[0]), "ch2": float(src.target_activation[1]),
+                "noise": float(src.noise_floor_uv), "mains": float(src.mains_50hz_amp_uv), "artifact": float(src.artifact_strength)}
+
+    def _param_changed(self, sl: Slider, val: float) -> None:
+        """Immediate 'PARAMETERS UPDATED' feedback; pipeline parameters confirmed later."""
+        text = f"{sl.label} {sl.fmt.format(val)}{(' ' + sl.unit) if sl.unit else ''}"
+        prev = self.param_fb
+        before = prev["before"] if (prev and prev["key"] == sl.param_id and prev["state"] == "APPLYING") else self._acked_params
+        local = sl.param_id == "scale"
+        self.param_fb = {"key": sl.param_id, "text": text, "need": self.sent_seq(), "state": "LOCAL" if local else "APPLYING",
+                         "t": K.time.monotonic(), "before": before, "changed": None}
+        head = "CUSTOM — PARAMETERS UPDATED" if self.scenario_ctrl.active_scenario == "CUSTOM" else "PARAMETERS UPDATED"
+        self.trigger_toast(f"{head}: {text}" + (" (display only)" if local else " (applying…)"), 1.5)
+
+    # ------------------------------------------------------------------ pipeline acknowledgement
+    def pipeline_feedback(self, scenario: Optional[str], cmd_seq: Optional[int],
+                          params: Optional[Dict[str, float]] = None) -> None:
+        """Called once per frame with the pipeline snapshot's scenario, command sequence number
+        and source parameters. This is the only path that can mark a change APPLIED."""
+        tr = self.tracker
+        tr.feedback(scenario, cmd_seq)
+        for msg, err in tr.notices:
+            self.toast.show(msg, 3.0 if err else 2.4, "error" if err else "success")
+        tr.notices.clear()
+        if tr.state == "APPLIED" and tr.t_applied != self._applied_mark:
+            self._applied_mark = tr.t_applied
+            self._quality_seen = set()
+            if tr.source == "external":
+                self._sync_sliders()
+                self._update_scenario_button_states()
+        seq = int(cmd_seq or 0)
+        pf = self.param_fb
+        if pf is not None and pf["state"] == "APPLYING":
+            want = self._source_params()
+            if params is not None and seq >= pf["need"] and all(abs(params.get(k, 1e18) - v) <= 1e-6 for k, v in want.items()):
+                before = pf["before"] or {}
+                pf["changed"] = [k for k in params if k in before and abs(params[k] - before[k]) > 1e-6]
+                pf["state"], pf["t"] = "APPLIED", K.time.monotonic()
+                only = pf["changed"] == [pf["key"]]
+                head = "CUSTOM — PARAMETERS UPDATED" if tr.requested == "CUSTOM" else "PARAMETERS UPDATED"
+                self.toast.show(f"{head}: {pf['text']}" + ("" if only else " (other parameters changed)"), 2.4,
+                                "success" if only else "error")
+            elif K.time.monotonic() - pf["t"] > K.ScenarioTracker.TIMEOUT_S:
+                pf["state"] = "TIMEOUT"
+                self.toast.show(f"PARAMETER NOT ACKNOWLEDGED: {pf['text']}", 3.0, "error")
+        if params is not None and seq >= self.sent_seq():
+            self._acked_params = dict(params)
+
+    def _evaluate(self, gs, quality: Tuple[str, str], features: Dict) -> Dict:
+        """Expected vs actual classifier output after the pipeline acknowledged the scenario."""
+        tr = self.tracker
+        name = tr.requested
+        cur = getattr(gs, "current_gesture", "REST")
+        if tr.state != "APPLIED":
+            return {"status": tr.state, "observed": f"Gesture {cur} · quality {quality[0]}", "detail": STATE_TEXT.get(tr.state, ""), "event": None}
+        t = tr.since_applied()
+        if t >= 0.5:
+            self._quality_seen.add(quality[0])
+        evs = [e for e in getattr(gs, "recent_events", []) if e.timestamp >= tr.wall_applied]
+        last = evs[-1] if evs else None
+        ev_txt = f"last event {last.gesture} ({last.confidence * 100:.0f} %)" if last else "no confirmed event since the change"
+        late = t > EMG_WINDOW.get(name, EMG_WINDOW_DEFAULT)
+        res = {"event": last}
+        if name == "CUSTOM":
+            res.update(status="OBSERVED", observed=f"Gesture {cur} · {ev_txt}", detail="No fixed expectation for custom levels; observed output only.")
+            return res
+        if t < EMG_SETTLE_S:
+            res.update(status="WAITING", observed=f"Gesture {cur} · quality {quality[0]}",
+                       detail=f"Settling: the 0.5 s quality window still holds the previous scenario ({t:.1f} / {EMG_SETTLE_S:.1f} s).")
+            return res
+        if quality[0] == "INVALID" and name != "SIGNAL LOSS":
+            res.update(status="INVALID", observed=f"Quality INVALID: {quality[1]}", detail="Signal invalid; classifier output not meaningful.")
+            return res
+        kind, want = EMG_RULES[name]
+        if kind == "current":
+            ok = cur in want and quality[0] == "VALID"
+            obs = f"Gesture {cur} · quality {quality[0]}"
+        elif kind == "event":
+            hits = [e for e in evs if e.gesture in want]
+            ok = bool(hits) or cur in want
+            if hits:
+                res["event"] = hits[-1]
+                ev_txt = f"{hits[-1].gesture} confirmed ({hits[-1].confidence * 100:.0f} %)"
+            obs = f"Gesture {cur} · {ev_txt}"
+        elif kind == "repeat":
+            n = sum(1 for e in evs if e.gesture in want)
+            ok = n >= 2
+            obs = f"{n} × {next(iter(want))} since the change · gesture {cur}"
+        else:
+            stray = [e for e in evs if e.gesture in GESTURE_EVENTS and e.timestamp >= tr.wall_applied + 1.0]
+            ok = want in self._quality_seen and not stray
+            obs = f"Quality {quality[0]} ({quality[1]}) · gesture {cur}" + (f" · unexpected {stray[-1].gesture}" if stray else "")
+            if ok and quality[0] != want:
+                obs = f"Quality {want} seen since the change (now {quality[0]}) · gesture {cur}"
+        res.update(status="PASS" if ok else ("MISMATCH" if late else "WAITING"), observed=obs,
+                   detail="Matches the expected classifier output." if ok else
+                   (f"Not observed within {EMG_WINDOW.get(name, EMG_WINDOW_DEFAULT):.1f} s." if late else "Waiting for the expected output…"))
+        return res
+
+    def _draw_transition(self) -> None:
+        tr = self.tracker
+        if tr.state in ("SELECTED", "APPLYING"):
+            K.transition_banner(self.ui, self.surface, self.rect_content,
+                                f"APPLYING {tr.requested} … waiting for pipeline acknowledgement",
+                                (K.time.monotonic() - tr.t_request) / tr.TIMEOUT_S, K.WARN)
+        elif tr.state == "TIMEOUT":
+            K.transition_banner(self.ui, self.surface, self.rect_content,
+                                f"! {tr.requested} NOT ACKNOWLEDGED by the pipeline (2 s timeout)", 1.0, K.BAD)
+        elif tr.state == "APPLIED" and self.evaluation.get("status") == "WAITING":
+            win = EMG_WINDOW.get(tr.requested, EMG_WINDOW_DEFAULT)
+            K.transition_banner(self.ui, self.surface, self.rect_content,
+                                f"{tr.requested} APPLIED · waiting for the classifier response {tr.since_applied():.1f} / {win:.1f} s",
+                                tr.since_applied() / win, K.GOOD)
+
+    def _on_ch1_slider(self, val: float) -> None:
+        self._to_custom()
         self._update_scenario_button_states()
         self.source.set_activations(val, self.source.target_activation[1])
 
     def _on_ch2_slider(self, val: float) -> None:
-        self.scenario_ctrl.active_scenario = "CUSTOM"
-        self.source.active_scenario = "CUSTOM"
+        self._to_custom()
         self._update_scenario_button_states()
         self.source.set_activations(self.source.target_activation[0], val)
 
@@ -308,9 +466,9 @@ class Dashboard:
             elif k == pygame.K_TAB:
                 self._on_nav_tab_click(self.VIEWS[(self.VIEWS.index(self.active_view) + 1) % 3])
             elif k in keymap:
-                self.select_scenario(keymap[k])
+                self.select_scenario(keymap[k], "keyboard")
             elif pygame.K_1 <= k <= pygame.K_9:
-                self.select_scenario(order[k - pygame.K_1])
+                self.select_scenario(order[k - pygame.K_1], "keyboard")
             return True
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             for s in self.sliders:
@@ -331,7 +489,7 @@ class Dashboard:
         if event.type == pygame.MOUSEBUTTONUP and event.button == 1:
             for r, key in self.scenario_cards:
                 if r.collidepoint(event.pos):
-                    self.select_scenario(key)
+                    self.select_scenario(key, "mouse")
                     return True
         return False
 
@@ -375,7 +533,7 @@ class Dashboard:
             self.rect_psd_panel, self.rect_feat_panel = K.split_v(right, [0.55, 0.45], g)
         else:
             self.rect_scen_panel, right = K.split_h(c, [0.56, 0.44], g)
-            self.rect_custom_panel, self.rect_live_panel = K.split_v(right, [0.66, 0.34], g)
+            self.rect_custom_panel, self.rect_live_panel = K.split_v(right, [0.5, 0.5], g)
             self.rect_osc_panel = self.rect_scen_panel  # (kept for API consumers)
             self._layout_sliders()
         dw, dh = ui.px(420), ui.px(170)
@@ -415,6 +573,7 @@ class Dashboard:
         s.fill(K.BG)
         rt = self._runtime(telemetry)
         quality = emg_quality(raw_buffer, filtered_buffer, telemetry.signal_valid)
+        self.evaluation = self._evaluate(gesture_state, quality, features)
         self._draw_header(rt, quality, gesture_state)
         if self.active_view == "OVERVIEW":
             self._draw_osc(self.rect_osc_panel, raw_buffer, filtered_buffer, features)
@@ -430,6 +589,7 @@ class Dashboard:
             self._draw_scenarios(self.rect_scen_panel)
             self._draw_custom(self.rect_custom_panel)
             self._draw_live(self.rect_live_panel, features, gesture_state, quality)
+        self._draw_transition()
         self._draw_footer(rt, telemetry)
         if self.show_debug:
             self._draw_debug(raw_buffer, features, spectral_metrics, rt, gesture_state)
@@ -465,11 +625,13 @@ class Dashboard:
         for b in (self.btn_pause, self.btn_reset, self.btn_udp, self.btn_debug, self.btn_help):
             b.draw(ui, s, THEME.accent)
         cur = getattr(gs, "current_gesture", "REST")
+        ev = self.evaluation
         chips = [
+            ("SCENARIO", self.tracker.badge(), self.tracker.state),
+            ("RESPONSE", ev["status"], ev["status"]),
             ("SERVICE", "RUNNING", "RUNNING"),
             ("UDP SENDER", f"{rt['sender_state']} · {rt['send_rate']:.1f} packets/s" if rt["udp_active"] else rt["sender_state"], rt["sender_state"]),
             ("SIGNAL QUALITY", quality[0], quality[0]),
-            ("SCENARIO", self.scenario_ctrl.active_scenario, "NEUTRAL"),
             ("CURRENT GESTURE", cur, "NEUTRAL"),
             ("SIMULATION", "PAUSED" if self.is_paused else "RUNNING", "PAUSED" if self.is_paused else "RUNNING"),
         ]
@@ -687,15 +849,18 @@ class Dashboard:
         c = K.panel(ui, s, rect, "Scenarios (synthetic stimuli) → expected classifier output", accent=THEME.accent)
         cards = K.grid(c, 3, 5, ui.px(8), ui.px(8))
         self.scenario_cards = []
-        cur = self.scenario_ctrl.active_scenario
+        tr = self.tracker
         for info, r in zip(SCENARIOS, cards):
-            active = info.key == cur
-            pygame.draw.rect(s, K.lerp_color(K.SURFACE_2, THEME.accent, 0.16) if active else K.SURFACE_2, r, border_radius=ui.px(6))
+            active = info.key == tr.requested
+            col = K.STATE_COLORS.get(tr.state, THEME.accent) if active else THEME.accent
+            pygame.draw.rect(s, K.lerp_color(K.SURFACE_2, col, 0.18) if active else K.SURFACE_2, r, border_radius=ui.px(6))
+            tag_w = 0
             if active:
-                pygame.draw.rect(s, THEME.accent, r, 1, border_radius=ui.px(6))
-            hk = ui.text(s, HOTKEYS.get(info.key, ""), (r.x + ui.px(10), r.y + ui.px(6)), "body_b", THEME.accent if active else K.MUTED)
+                pygame.draw.rect(s, col, r, 3, border_radius=ui.px(6))
+                tag_w = K.card_state_tag(ui, s, r, tr.state, col)
+            hk = ui.text(s, HOTKEYS.get(info.key, ""), (r.x + ui.px(10), r.y + ui.px(6)), "body_b", col if active else K.MUTED)
             tx = max(r.x + ui.px(28), hk.right + ui.px(8))
-            ui.text(s, SCEN_TITLE.get(info.key, info.key), (tx, r.y + ui.px(6)), "small", K.TEXT, max_w=r.right - tx - ui.px(6))
+            ui.text(s, SCEN_TITLE.get(info.key, info.key), (tx, r.y + ui.px(6)), "small", K.TEXT, max_w=r.right - tx - ui.px(6) - tag_w)
             yy = r.y + ui.px(8) + ui.line_h("small")
             ui.text(s, "→ " + EXPECTED.get(info.key, ""), (r.x + ui.px(10), yy), "tiny", K.GOOD if active else K.TEXT_2, max_w=r.w - ui.px(16))
             K.draw_wrapped(ui, s, STIMULUS.get(info.key, info.description), pygame.Rect(r.x + ui.px(10), yy + ui.line_h("tiny") + ui.px(2), r.w - ui.px(16),
@@ -705,29 +870,56 @@ class Dashboard:
     def _draw_custom(self, rect: pygame.Rect) -> None:
         ui, s = self.ui, self.surface
         is_custom = self.scenario_ctrl.active_scenario == "CUSTOM"
-        c = K.panel(ui, s, rect, "Custom controls (6)", right="CUSTOM active" if is_custom else "activation controls switch to CUSTOM",
-                    accent=THEME.accent, right_color=K.GOOD if is_custom else K.MUTED)
+        pf = self.param_fb
+        recent = pf is not None and pf["state"] != "LOCAL" and K.time.monotonic() - pf["t"] < 4.0
+        right = ("CUSTOM — PARAMETERS UPDATED" if recent else "CUSTOM active") if is_custom else \
+            ("PARAMETERS UPDATED" if recent else "activation controls switch to CUSTOM")
+        c = K.panel(ui, s, rect, "Custom controls (6)", right=right,
+                    accent=THEME.accent, right_color=K.GOOD if (is_custom or recent) else K.MUTED)
         self._layout_sliders()
         for row, title in zip(self._custom_rows(), ("MUSCLE ACTIVATION & DISPLAY", "SIGNAL ENVIRONMENT")):
             pygame.draw.rect(s, K.SURFACE_2, row, border_radius=ui.px(6))
             ui.text(s, title, (row.x + ui.px(10), row.y + ui.px(8)), "section", K.TEXT_2)
         for sl in self.sliders:
             sl.draw(ui, s, THEME.accent)
+        pf = self.param_fb
+        if pf is not None and K.time.monotonic() - pf["t"] < 4.0:
+            sl = next((x for x in self.sliders if x.param_id == pf["key"]), None)
+            if sl is not None:
+                K.changed_param_frame(ui, s, sl, pf["state"])
 
     def _draw_live(self, rect: pygame.Rect, features: Dict, gs, quality: Tuple[str, str]) -> None:
         ui, s = self.ui, self.surface
-        c = K.panel(ui, s, rect, "Live result", right=f"quality {quality[0]}", accent=THEME.accent,
-                    right_color=K.STATE_COLORS.get(quality[0], K.MUTED))
+        tr, ev = self.tracker, self.evaluation
+        c = K.panel(ui, s, rect, f"Live result · {SCEN_TITLE.get(tr.requested, tr.requested)}", right=f"signal quality {quality[0]}",
+                    accent=THEME.accent, right_color=K.STATE_COLORS.get(quality[0], K.MUTED))
         flex = features["forearm_flexor"].activation if "forearm_flexor" in features else 0.0
         ext = features["forearm_extensor"].activation if "forearm_extensor" in features else 0.0
-        l, m, r = K.split_h(c, [1, 1, 1.1], ui.px(16))
-        y = l.y + ui.line_h("small") + ui.px(2)
-        K.meter(ui, s, pygame.Rect(l.x, y, l.w, ui.px(12)), flex, FLEX_C, "CH1 Flexor", f"{flex * 100:.0f} %")
-        K.meter(ui, s, pygame.Rect(m.x, y, m.w, ui.px(12)), ext, EXT_C, "CH2 Extensor", f"{ext * 100:.0f} %")
-        ui.text(s, "Current gesture", (r.x, r.y), "tiny", K.MUTED)
-        ui.text(s, getattr(gs, "current_gesture", "REST"), (r.x, r.y + ui.line_h("tiny")), "body_b", THEME.accent, max_w=r.w)
-        ui.text(s, f"confidence {getattr(gs, 'confidence', 0) * 100:.0f} %", (r.x, r.y + ui.line_h("tiny") + ui.line_h("body_b")), "small", K.TEXT_2)
-        K.draw_wrapped(ui, s, quality[1], pygame.Rect(c.x, y + ui.px(30), c.w, c.bottom - y - ui.px(30)), "tiny", K.MUTED, max_lines=2)
+        cur = getattr(gs, "current_gesture", "REST")
+        conf = getattr(gs, "confidence", 0.0)
+        meters_h = ui.line_h("small") + ui.px(30)
+        pf = self.param_fb
+        show_pf = pf is not None and K.time.monotonic() - pf["t"] < 8.0
+        pf_h = ui.line_h("small") + ui.px(6) if show_pf else 0
+        top = pygame.Rect(c.x, c.y, c.w, c.h - meters_h - pf_h - ui.px(8))
+        left, right = K.split_h(top, [0.34, 0.66], ui.px(14))
+        K.status_chip(ui, s, left, ev["status"], ev["detail"])
+        prof = K.unity_settings().get("interactionProfile", "Immediate")
+        last = ev.get("event")
+        shown = last.gesture if last is not None else cur
+        menu_cmd, cont = unity_mapping(shown, last.duration_ms if last is not None else getattr(gs, "duration_ms", 0.0), prof)
+        K.expected_observed(ui, s, right, f"{EXPECTED.get(tr.requested, '')}  ·  stimulus: {STIMULUS.get(tr.requested, '')}",
+                            ev["observed"],
+                            extra=[("OBSERVED GESTURE", f"{cur} · confidence {conf * 100:.0f} %"),
+                                   ("LAST CONFIRMED EVENT", f"{last.gesture} · {last.confidence * 100:.0f} % · {last.duration_ms:.0f} ms" if last is not None
+                                    else "none since the change"),
+                                   ("UNITY COMMAND (studio mapping, " + prof + ")", f"{shown}: menus {menu_cmd} · transform {cont}")])
+        if show_pf:
+            ui.text(s, K.param_feedback_text(pf), (c.x, top.bottom + ui.px(4)), "small", K.STATE_COLORS.get(pf["state"], K.WARN), max_w=c.w)
+        my = c.bottom - ui.px(12)
+        l, m = K.split_h(pygame.Rect(c.x, my - ui.line_h("small"), c.w, ui.line_h("small") + ui.px(12)), [1, 1], ui.px(16))
+        K.meter(ui, s, pygame.Rect(l.x, my, l.w, ui.px(10)), flex, FLEX_C, "CH1 Flexor", f"{flex * 100:.0f} %")
+        K.meter(ui, s, pygame.Rect(m.x, my, m.w, ui.px(10)), ext, EXT_C, "CH2 Extensor", f"{ext * 100:.0f} %")
 
     # -- overlays -----------------------------------------------------------------------
     def _draw_debug(self, raw, features, spec, rt, gs) -> None:
