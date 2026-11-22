@@ -136,6 +136,37 @@ class TestEMGUDP(unittest.TestCase):
         self.assertEqual(received_json["scenario"], "MODERATE CONTRACTION")
         self.assertEqual(received_json["channels"]["forearm_flexor"]["activation"], 0.35)
 
+    def test_gesture_event_bypasses_rate_limit(self) -> None:
+        """A confirmed event exists on one classifier tick only; it must never be rate-limited away."""
+        from data_models import GestureEvent
+
+        test_port = 5027  # Isolated test port
+        rx_socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        rx_socket.bind(("127.0.0.1", test_port))
+        rx_socket.settimeout(1.0)
+
+        sender = UDPSender(host="127.0.0.1", port=test_port, rate_hz=20)
+        sender.start()
+        features = {
+            "forearm_flexor": ChannelFeatures(raw=1.0, filtered=1.0, rectified=1.0, envelope=1.0, rms=1.0, mav=1.0, activation=0.8),
+            "forearm_extensor": ChannelFeatures(raw=1.0, filtered=1.0, rectified=1.0, envelope=1.0, rms=1.0, mav=1.0, activation=0.8),
+        }
+        event = GestureEvent(gesture="HAND_CLENCH", timestamp=time.time(), confidence=0.9,
+                             duration_ms=120.0, future_unity_command="CREATE_CUBE")
+        try:
+            self.assertTrue(sender.send_features(features, scenario="STRONG BOTH"))
+            # Inside the 50 ms interval: a plain packet is still rate-limited ...
+            self.assertFalse(sender.send_features(features, scenario="STRONG BOTH"))
+            # ... but a packet carrying a newly confirmed event is transmitted.
+            self.assertTrue(sender.send_features(features, scenario="STRONG BOTH", new_event=event))
+            rx_socket.recvfrom(4096)
+            data, _ = rx_socket.recvfrom(4096)
+        finally:
+            rx_socket.close()
+            sender.stop()
+        self.assertEqual(json.loads(data.decode("utf-8"))["gesture"]["event"], "HAND_CLENCH")
+        self.assertEqual(sender.packets_sent, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

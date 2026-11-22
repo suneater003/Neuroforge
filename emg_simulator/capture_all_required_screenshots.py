@@ -35,12 +35,15 @@ def capture_all() -> None:
     pygame.init()
     pygame.font.init()
 
-    snapshot_dir = os.path.join(pkg_dir, "snapshots")
+    snapshot_dir = os.path.join(pkg_dir, "snapshots", "emerald_glassmorphic_redesign")
     os.makedirs(snapshot_dir, exist_ok=True)
 
     resolutions = [
-        ("standard", 1440, 900),
-        ("compact", 1280, 720),
+        ("1280x720", 1280, 720),
+        ("1366x768", 1366, 768),
+        ("1440x900", 1440, 900),
+        ("1600x900", 1600, 900),
+        ("1920x1080", 1920, 1080),
     ]
 
     for res_name, sw, sh in resolutions:
@@ -106,6 +109,24 @@ def capture_all() -> None:
 
         # 5. EMG Help overlay
         dashboard.toggle_help()
+
+        # Navigation and beginner-facing help validation at the primary size.
+        if sw == 1440 and sh == 900:
+            for tab_name in ("SIGNALS", "SCENARIOS"):
+                dashboard.active_nav_tab = tab_name
+                run_frames(2)
+                p = os.path.join(snapshot_dir, f"emg_{tab_name.lower()}_view.png")
+                pygame.image.save(screen, p)
+                print(f"Captured: {p}")
+            dashboard.active_nav_tab = "OVERVIEW"
+            for help_idx, help_name in ((0, "getting_started"), (1, "scenarios"), (4, "gesture_guide"), (5, "connecting_unity")):
+                dashboard.help_overlay.active_tab = help_idx
+                dashboard.help_overlay.open()
+                run_frames(2)
+                p = os.path.join(snapshot_dir, f"emg_help_{help_name}.png")
+                pygame.image.save(screen, p)
+                print(f"Captured: {p}")
+                dashboard.help_overlay.close()
         run_frames(2)
         p = os.path.join(snapshot_dir, f"emg_05_help_overlay_{res_name}.png")
         pygame.image.save(screen, p)

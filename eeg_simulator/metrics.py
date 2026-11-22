@@ -27,6 +27,10 @@ class PerformanceTracker:
         self.udp_total_packets: int = 0
         self.udp_bytes_sent: int = 0
         self.udp_active: bool = False
+        self.udp_send_errors: int = 0
+        self.udp_socket_errors: int = 0
+        self.udp_last_successful_send_time: float = 0.0
+        self.udp_last_error: str = ""
 
         # Signal acquisition metrics
         self.total_samples_generated: int = 0
@@ -52,12 +56,26 @@ class PerformanceTracker:
             + self._latency_alpha * latency_ms
         )
 
-    def update_udp_stats(self, active: bool, rate: float, total: int, bytes_sent: int) -> None:
+    def update_udp_stats(
+        self,
+        active: bool,
+        rate: float,
+        total: int,
+        bytes_sent: int,
+        send_errors: int = 0,
+        socket_errors: int = 0,
+        last_successful_send_time: float = 0.0,
+        last_error: str = "",
+    ) -> None:
         """Update UDP network streaming statistics."""
         self.udp_active = active
         self.udp_packet_rate = rate
         self.udp_total_packets = total
         self.udp_bytes_sent = bytes_sent
+        self.udp_send_errors = send_errors
+        self.udp_socket_errors = socket_errors
+        self.udp_last_successful_send_time = last_successful_send_time
+        self.udp_last_error = last_error
 
     def record_samples(self, n: int) -> None:
         self.total_samples_generated += n
@@ -81,4 +99,9 @@ class PerformanceTracker:
             "sampling": f"Sampling: {self.sampling_rate} Hz",
             "uptime": f"Session: {uptime_str}",
             "packets": f"Packets: {self.udp_total_packets}",
+            "udp_errors": f"UDP errors: {self.udp_send_errors} (socket {self.udp_socket_errors})",
+            "udp_last_send": (
+                f"Last send: {self.udp_last_successful_send_time:.3f}"
+                if self.udp_last_successful_send_time > 0 else "Last send: N/A"
+            ),
         }

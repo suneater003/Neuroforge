@@ -93,12 +93,12 @@ UDP_TRANSMIT_RATE_HZ: int = 20  # 20 packets/sec for smooth network consumption
 # ==============================================================================
 # 5. USER INTERFACE & RENDERING THEME (DARK LABORATORY AESTHETIC)
 # ==============================================================================
-# Palette - Emerald/Green research laboratory
-COLOR_BG = (6, 31, 24)             # Deep forest green-black #061F18
-COLOR_PANEL_BG = (11, 43, 38)      # Dark forest panel #0B2B26
-COLOR_PANEL_ALT = (22, 56, 50)     # Lighter panel card #163832
-COLOR_PANEL_BORDER = (35, 83, 71)  # Green border #235347
-COLOR_PANEL_HEADER = (5, 25, 20)   # Near-black green #051914
+# Palette - Near-black / charcoal / espresso with restrained emerald accents
+COLOR_BG = (7, 9, 10)              # Near-black laboratory canvas
+COLOR_PANEL_BG = (16, 20, 20)      # Charcoal glass surface
+COLOR_PANEL_ALT = (28, 26, 23)     # Warm charcoal / espresso secondary surface
+COLOR_PANEL_BORDER = (48, 70, 61)  # Restrained green-grey edge
+COLOR_PANEL_HEADER = (11, 14, 14)  # Header depth layer
 
 # Channel Trace Colors
 COLOR_CH1 = (145, 221, 181)        # Mint green Flexor #91DDB5

@@ -97,6 +97,8 @@ class Dashboard:
         self.show_debug: bool = False       # Debug overlay MUST be OFF by default
         self.exit_dialog_open: bool = False
         self.voltage_scale_uv: float = DEFAULT_VOLTAGE_SCALE_UV
+        self.active_nav_tab: str = "OVERVIEW"
+        self.nav_buttons: Dict[str, pygame.Rect] = {}
 
         # Visual subcomponents
         self.muscle_vis = MuscleVisualization()
@@ -347,17 +349,23 @@ class Dashboard:
         h = max(MIN_WINDOW_HEIGHT, size[1])
 
         # Header: fixed 54px height
-        self.rect_header = pygame.Rect(0, 0, w, 54)
+        self.rect_header = pygame.Rect(0, 0, w, 58)
 
         # Footer disclaimer / status bar: fixed 32px height
         self.rect_footer = pygame.Rect(0, h - 32, w, 32)
 
         # Header Help button
-        self.btn_help.rect = pygame.Rect(w - 96, 12, 84, 30)
+        self.btn_help.rect = pygame.Rect(w - 92, 14, 80, 28)
+        nav_x = max(300, w - 390)
+        self.nav_buttons = {
+            "OVERVIEW": pygame.Rect(nav_x, 14, 88, 28),
+            "SIGNALS": pygame.Rect(nav_x + 94, 14, 78, 28),
+            "SCENARIOS": pygame.Rect(nav_x + 178, 14, 98, 28),
+        }
 
         # Usable canvas bounds
-        content_y = 60
-        content_h = h - content_y - 38
+        content_y = 66
+        content_h = h - content_y - 36
         margin = 10
 
         # Responsive column split
@@ -504,6 +512,12 @@ class Dashboard:
         if self.btn_help.handle_event(event):
             return True
 
+        if event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+            for tab, tab_rect in self.nav_buttons.items():
+                if tab_rect.collidepoint(event.pos):
+                    self.active_nav_tab = tab
+                    return True
+
         # 4. Check sliders first to allow continuous dragging
         for s in self.sliders:
             if s.handle_event(event):
@@ -603,22 +617,30 @@ class Dashboard:
         grad_bg = get_vertical_gradient(self.surface.get_width(), self.surface.get_height(), COLOR_BG, COLOR_BG_SEC)
         self.surface.blit(grad_bg, (0, 0))
 
-        # Ambient atmospheric glow centered on left oscilloscope
-        glow = get_radial_glow(self.rect_left_column.width + 100, 400, (41, 168, 122), max_alpha=20)
-        self.surface.blit(glow, (self.rect_left_column.x - 50, self.rect_left_column.y - 40))
+        # Two low-alpha atmospheric fields create depth without a visible orb.
+        glow = get_radial_glow(self.surface.get_width(), self.surface.get_height(), (41, 168, 122), max_alpha=13)
+        self.surface.blit(glow, (0, 0))
+        warm_glow = get_radial_glow(self.surface.get_width() // 2, self.surface.get_height() // 2, (126, 54, 25), max_alpha=10)
+        self.surface.blit(warm_glow, (self.surface.get_width() // 2, self.surface.get_height() // 3))
 
         # 1. Header Bar
         self._draw_header(telemetry)
 
+        show_signals = self.active_nav_tab in ("OVERVIEW", "SIGNALS")
+        show_scenarios = self.active_nav_tab in ("OVERVIEW", "SCENARIOS")
+
         # 2. Dual-channel oscilloscope (Raw or Filtered)
         buffer_to_display = filtered_buffer if self.is_filtered_view else raw_buffer
-        self._draw_oscilloscope(buffer_to_display)
+        if show_signals:
+            self._draw_oscilloscope(buffer_to_display)
 
         # 3. Rectified & Linear Envelope Oscilloscope
-        self._draw_rectified_envelope(rectified_buffer, envelope_buffer)
+        if show_signals:
+            self._draw_rectified_envelope(rectified_buffer, envelope_buffer)
 
         # 4. Welch Power Spectral Density (PSD)
-        self._draw_psd(spectral_metrics, features)
+        if show_signals:
+            self._draw_psd(spectral_metrics, features)
 
         # 5. Forearm Muscle Activity Anatomical Dual-View (Real 3D Ground Truth)
         ch1_act = features["forearm_flexor"].activation if "forearm_flexor" in features else 0.0
@@ -629,32 +651,37 @@ class Dashboard:
         conf = gesture_state.confidence if gesture_state else 0.0
         last_ev = gesture_state.last_event.format_log_entry() if (gesture_state and gesture_state.last_event) else "None"
 
-        self.muscle_vis.draw(
-            self.surface,
-            self.rect_muscle_panel,
-            ch1_act,
-            ch2_act,
-            self.font_panel_header,
-            self.font_small,
-            dt,
-            ch1_envelope=ch1_env,
-            ch2_envelope=ch2_env,
-            current_gesture=curr_gest,
-            gesture_confidence=conf,
-            last_event_str=last_ev,
-        )
+        if show_scenarios:
+            self.muscle_vis.draw(
+                self.surface,
+                self.rect_muscle_panel,
+                ch1_act,
+                ch2_act,
+                self.font_panel_header,
+                self.font_small,
+                dt,
+                ch1_envelope=ch1_env,
+                ch2_envelope=ch2_env,
+                current_gesture=curr_gest,
+                gesture_confidence=conf,
+                last_event_str=last_ev,
+            )
 
         # 6. Continuous Muscle Control (Large Visual Activation Meters)
-        self._draw_continuous_panel(features, telemetry)
+        if show_signals or show_scenarios:
+            self._draw_continuous_panel(features, telemetry)
 
         # 7. Dedicated Gesture Classifier Panel (Discrete Control)
-        self._draw_gesture_panel(gesture_state, telemetry)
+        if show_signals or show_scenarios:
+            self._draw_gesture_panel(gesture_state, telemetry)
 
         # 8. Scenario Control Bench
-        self._draw_scenarios_bench()
+        if show_scenarios:
+            self._draw_scenarios_bench()
 
         # 9. Sliders Bench ("CONTINUOUS CONTROL & SIGNAL PARAMETERS")
-        self._draw_sliders_bench()
+        if show_scenarios:
+            self._draw_sliders_bench()
 
         # 10. Operational Transport Buttons Row
         self._draw_transport_bar()
@@ -790,7 +817,21 @@ class Dashboard:
             dot_color=COLOR_EMERALD if is_udp else None,
         )
 
-        # 7. Draw Header Help Button
+        # 7. Quiet navigation tabs: one active surface, no extra card chrome.
+        for tab, tab_rect in self.nav_buttons.items():
+            selected = tab == self.active_nav_tab
+            pygame.draw.rect(
+                self.surface,
+                (22, 34, 30) if selected else (12, 16, 16),
+                tab_rect,
+                border_radius=5,
+            )
+            if selected:
+                pygame.draw.rect(self.surface, COLOR_PRIMARY_ACCENT, tab_rect, width=1, border_radius=5)
+            label = self.font_small.render(tab, True, COLOR_TEXT_PRIMARY if selected else COLOR_TEXT_SECONDARY)
+            self.surface.blit(label, (tab_rect.centerx - label.get_width() // 2, tab_rect.centery - label.get_height() // 2))
+
+        # 8. Draw Header Help Button
         self.btn_help.draw(self.surface, self.font_mono_small)
 
     def _draw_oscilloscope(self, buffer_data: np.ndarray) -> None:
@@ -835,8 +876,9 @@ class Dashboard:
         label_text: str,
     ) -> None:
         """Render an individual isolated channel trace strip with fine grid and glowing waveform."""
-        pygame.draw.rect(self.surface, (6, 24, 18), strip_rect, border_radius=4)
-        pygame.draw.rect(self.surface, (20, 55, 42), strip_rect, width=1, border_radius=4)
+        channel_bg = (10, 16, 16) if trace_color == COLOR_CH1 else (16, 15, 12)
+        pygame.draw.rect(self.surface, channel_bg, strip_rect, border_radius=4)
+        pygame.draw.rect(self.surface, (34, 53, 47), strip_rect, width=1, border_radius=4)
 
         # Zero baseline and grid divisions
         mid_y = strip_rect.centery
@@ -904,7 +946,6 @@ class Dashboard:
         pygame.draw.rect(self.surface, (20, 55, 42), inner_rect, width=1, border_radius=4)
 
         base_y = inner_rect.bottom - 4
-        v_scale = max(10.0, self.voltage_scale_uv)
 
         # Plot rectified background trace for Flexor
         pw = inner_rect.width
@@ -914,6 +955,9 @@ class Dashboard:
         ext_rect = rectified_buffer[1, -n_samples:]
         flex_env = envelope_buffer[0, -n_samples:]
         ext_env = envelope_buffer[1, -n_samples:]
+        observed = np.concatenate((flex_env, ext_env)) if len(flex_env) and len(ext_env) else np.array([0.0])
+        env_scale = float(np.max(np.abs(observed))) * 1.35
+        v_scale = max(10.0, min(float(self.voltage_scale_uv), max(28.0, env_scale)))
 
         pts_flex_env = []
         pts_ext_env = []
@@ -965,10 +1009,14 @@ class Dashboard:
         pygame.draw.rect(self.surface, (20, 55, 42), inner_rect, width=1, border_radius=4)
 
         # Plot PSD curves if present
-        if "freqs" in spectral_metrics and "psd_ch1" in spectral_metrics and "psd_ch2" in spectral_metrics:
+        if "freqs" in spectral_metrics and "psd" in spectral_metrics:
             freqs = spectral_metrics["freqs"]
-            psd1 = spectral_metrics["psd_ch1"]
-            psd2 = spectral_metrics["psd_ch2"]
+            psd = spectral_metrics["psd"]
+            psd1 = psd[0] if len(psd) > 0 else np.array([])
+            psd2 = psd[1] if len(psd) > 1 else np.array([])
+
+            if len(freqs) == 0 or len(psd1) == 0 or len(psd2) == 0:
+                return
 
             # Max power for scaling
             max_p = max(1e-6, max(np.max(psd1), np.max(psd2)))

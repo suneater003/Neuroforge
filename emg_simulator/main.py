@@ -232,6 +232,10 @@ def main() -> None:
                 telemetry.udp_packet_rate = udp_sender.current_packet_rate
                 telemetry.udp_packets_sent = udp_sender.packets_sent
                 telemetry.udp_bytes_sent = udp_sender.bytes_sent
+                telemetry.udp_send_errors = udp_sender.send_errors
+                telemetry.udp_socket_errors = udp_sender.socket_errors
+                telemetry.udp_last_successful_send_time = udp_sender.last_successful_send_time
+                telemetry.udp_last_error = udp_sender.last_error
                 telemetry.voltage_scale_uv = dashboard.voltage_scale_uv
                 telemetry.is_paused = dashboard.is_paused
                 telemetry.filter_mode_raw = not dashboard.is_filtered_view

@@ -160,7 +160,9 @@ class MuscleVisualization:
         rgba[:, :, 1] = tint_rgb[1]
         rgba[:, :, 2] = tint_rgb[2]
         # Binary mask: pure white regions receive solid 240 alpha
-        rgba[:, :, 3] = np.where(mask_lum > 64, 240, 0).astype(np.uint8)
+        # Keep the real anatomical render dominant.  This is a restrained
+        # activation tint, not a replacement surface.
+        rgba[:, :, 3] = np.where(mask_lum > 64, 92, 0).astype(np.uint8)
 
         return pygame.image.frombuffer(rgba.tobytes(), (w, h), "RGBA")
 
@@ -257,13 +259,13 @@ class MuscleVisualization:
         max_act = max(flex_act, ext_act)
 
         # 1. Main Background Card
-        glow_col = (41, 168, 122) if max_act > 0.25 else None
+        glow_col = (41, 168, 122) if max_act > 0.55 else None
         draw_card(
             surface,
             rect,
             col_top=(14, 48, 40),
             col_bot=(8, 30, 24),
-            col_border=COLOR_PANEL_BORDER if max_act <= 0.3 else (41, 168, 122),
+            col_border=COLOR_PANEL_BORDER if max_act <= 0.55 else (41, 168, 122),
             border_radius=6,
             glow_color=glow_col,
         )
@@ -334,7 +336,7 @@ class MuscleVisualization:
         if flex_act > 0.03:
             # Modulate alpha based on activation with subtle breathing dynamics
             pulse = 0.5 + 0.5 * math.sin(self.time_counter * 5.0) if flex_act > 0.4 else 0.0
-            alpha = int(min(255, 35 + flex_act * 205 + pulse * 15))
+            alpha = int(min(125, 18 + flex_act * 82 + pulse * 8))
             self._scaled_ant_glow.set_alpha(alpha)
             surface.blit(self._scaled_ant_glow, self._ant_blit_pos, special_flags=pygame.BLEND_ADD)
 
@@ -370,7 +372,7 @@ class MuscleVisualization:
         # Dynamic activation overlay (proportional illumination of extensor muscle bellies)
         if ext_act > 0.03:
             pulse = 0.5 + 0.5 * math.sin(self.time_counter * 5.0) if ext_act > 0.4 else 0.0
-            alpha = int(min(255, 35 + ext_act * 205 + pulse * 15))
+            alpha = int(min(125, 18 + ext_act * 82 + pulse * 8))
             self._scaled_post_glow.set_alpha(alpha)
             surface.blit(self._scaled_post_glow, self._post_blit_pos, special_flags=pygame.BLEND_ADD)
 

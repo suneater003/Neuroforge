@@ -182,6 +182,10 @@ class TelemetryState:
     udp_packet_rate: float = 0.0
     udp_packets_sent: int = 0
     udp_bytes_sent: int = 0
+    udp_send_errors: int = 0
+    udp_socket_errors: int = 0
+    udp_last_successful_send_time: float = 0.0
+    udp_last_error: str = ""
     voltage_scale_uv: float = 250.0
     is_paused: bool = False
     filter_mode_raw: bool = False

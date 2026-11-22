@@ -14,16 +14,17 @@ Provides:
 from typing import Callable, Dict, List, Optional, Tuple
 import math
 import pygame
+import numpy as np
 
 # ------------------------------------------------------------------------------
 # Emerald Research Studio Palette
 # ------------------------------------------------------------------------------
-COLOR_BG = (6, 31, 24)             # #061F18 Deep forest background
-COLOR_BG_SEC = (5, 31, 32)         # #051F20 Secondary background
-COLOR_PANEL_BG = (11, 43, 38)      # #0B2B26 Primary panel surface
-COLOR_PANEL_ALT = (22, 56, 50)     # #163832 Alternate panel card
-COLOR_PANEL_BORDER = (35, 83, 71)  # #235347 Panel border
-COLOR_PRIMARY_ACCENT = (41, 168, 122) # #29A87A Primary emerald accent
+COLOR_BG = (7, 9, 10)              # Near-black canvas
+COLOR_BG_SEC = (24, 17, 13)        # Espresso atmospheric secondary
+COLOR_PANEL_BG = (16, 20, 20)      # Charcoal glass surface
+COLOR_PANEL_ALT = (30, 25, 21)     # Warm charcoal / espresso card
+COLOR_PANEL_BORDER = (48, 70, 61)  # Restrained green-grey edge
+COLOR_PRIMARY_ACCENT = (41, 168, 122) # Primary emerald accent
 COLOR_SECONDARY_ACCENT = (145, 221, 181) # #91DDB5 Secondary mint accent
 COLOR_FLEXOR_HIGHLIGHT = (145, 221, 181) # #91DDB5 Flexor trace / glow
 COLOR_EXTENSOR_HIGHLIGHT = (218, 241, 165) # #DAF1A5 Extensor trace / glow
@@ -31,8 +32,8 @@ COLOR_SUPPORTING_GREEN = (142, 182, 155) # #8EB69B Supporting sage green
 COLOR_TEXT_PRIMARY = (231, 247, 212) # #E7F7D4 Primary crisp text
 COLOR_TEXT_SECONDARY = (142, 182, 155) # #8EB69B Subtitle / secondary text
 COLOR_TEXT_MUTED = (55, 100, 80)   # Dark muted text
-COLOR_GRID_LINE = (12, 40, 32)     # Subtle oscilloscope grid
-COLOR_GRID_SUBTLE = (8, 28, 22)    # Micro subdivision grid
+COLOR_GRID_LINE = (31, 42, 38)     # Subtle oscilloscope grid
+COLOR_GRID_SUBTLE = (17, 24, 23)   # Micro subdivision grid
 
 # Semantic Accents
 COLOR_EMERALD = (41, 168, 122)     # Online / Normal
@@ -63,7 +64,7 @@ def get_vertical_gradient(
 
     surf = pygame.Surface((width, height), pygame.SRCALPHA)
     # Generate 1D column and scale
-    col_surf = pygame.Surface((1, height))
+    col_surf = pygame.Surface((1, height), pygame.SRCALPHA)
     r1, g1, b1 = top_color
     r2, g2, b2 = bottom_color
     for y in range(height):
@@ -71,7 +72,7 @@ def get_vertical_gradient(
         r = int(r1 + (r2 - r1) * t)
         g = int(g1 + (g2 - g1) * t)
         b = int(b1 + (b2 - b1) * t)
-        col_surf.set_at((0, y), (r, g, b))
+        col_surf.set_at((0, y), (r, g, b, 255))
 
     surf.blit(pygame.transform.scale(col_surf, (width, height)), (0, 0))
 
@@ -102,19 +103,21 @@ def get_radial_glow(
     max_r = max(cx, cy)
     r, g, b = color
 
-    # Draw concentric ellipses from outer to inner
-    steps = 16
-    for i in range(steps, 0, -1):
-        frac = i / float(steps)
-        ew = int(width * frac)
-        eh = int(height * frac)
-        alpha = int(max_alpha * (1.0 - frac) ** 1.5)
-        if alpha <= 0 or ew <= 0 or eh <= 0:
-            continue
-        rect = pygame.Rect(int(cx - ew / 2), int(cy - eh / 2), ew, eh)
-        s = pygame.Surface((ew, eh), pygame.SRCALPHA)
-        pygame.draw.ellipse(s, (r, g, b, alpha), (0, 0, ew, eh))
-        glow_surf.blit(s, rect.topleft)
+    # Build a smooth elliptical field once.  The former concentric-ellipse
+    # stack made the glow read as a hard orange/green orb at panel edges.
+    xs = np.arange(width, dtype=np.float32)[:, None]
+    ys = np.arange(height, dtype=np.float32)[None, :]
+    nx = (xs - cx) / max(1.0, cx)
+    ny = (ys - cy) / max(1.0, cy)
+    distance = np.sqrt(nx * nx + ny * ny)
+    alpha = np.clip(1.0 - distance, 0.0, 1.0) ** 2.6
+    alpha = (alpha * float(max_alpha)).astype(np.uint8)
+    rgba = np.empty((width, height, 4), dtype=np.uint8)
+    rgba[:, :, 0] = r
+    rgba[:, :, 1] = g
+    rgba[:, :, 2] = b
+    rgba[:, :, 3] = alpha
+    glow_surf = pygame.image.frombuffer(rgba.tobytes(), (width, height), "RGBA").convert_alpha()
 
     _RADIAL_GLOW_CACHE[key] = glow_surf
     return glow_surf
@@ -128,6 +131,7 @@ def draw_card(
     col_border: Tuple[int, int, int] = COLOR_PANEL_BORDER,
     border_radius: int = 6,
     glow_color: Optional[Tuple[int, int, int]] = None,
+    surface_alpha: int = 218,
 ) -> None:
     """Render a card with subtle vertical gradient, fine border, and optional soft glow."""
     if rect.width <= 0 or rect.height <= 0:
@@ -138,14 +142,20 @@ def draw_card(
         glow = get_radial_glow(rect.width + 24, rect.height + 24, glow_color, max_alpha=55)
         surface.blit(glow, (rect.x - 12, rect.y - 12))
 
+    # A lightly translucent surface lets the atmospheric background remain
+    # visible through the card instead of producing a wall of identical green.
     grad = get_vertical_gradient(rect.width, rect.height, col_top, col_bot, border_radius)
+    grad = grad.copy()
+    grad.set_alpha(max(0, min(255, surface_alpha)))
     surface.blit(grad, rect.topleft)
-    pygame.draw.rect(surface, col_border, rect, width=1, border_radius=border_radius)
+    # Borders are structural, not the primary source of illumination.
+    border_rgba = (*col_border, 150)
+    pygame.draw.rect(surface, border_rgba, rect, width=1, border_radius=border_radius)
 
     # Top specular subtle highlight
     if rect.width > border_radius * 2 and rect.height > 6:
         specular = pygame.Surface((rect.width - border_radius * 2, 1), pygame.SRCALPHA)
-        specular.fill((255, 255, 255, 30))
+        specular.fill((255, 236, 208, 24))
         surface.blit(specular, (rect.x + border_radius, rect.y + 1))
 
 
@@ -375,12 +385,16 @@ class EMGHelpOverlay:
     """In-dashboard scientific reference and user guide modal overlay for EMG Laboratory."""
 
     SECTIONS = [
-        ("QUICK START", "Quick Start Guide"),
+        ("GETTING STARTED", "Getting Started"),
         ("SCENARIOS", "Simulation Scenarios Guide"),
-        ("CONTROLS", "Continuous Controls Guide"),
+        ("CONTROLS", "Custom Controls Guide"),
         ("DSP PIPELINE", "Signal Processing & DSP"),
-        ("GESTURES", "Gesture Classifier Reference"),
-        ("UDP STREAM", "UDP Streaming & Unity Bridge"),
+        ("GESTURES", "Gesture Guide"),
+        ("CONNECTING UNITY", "Connecting Unity"),
+        ("SIGNALS", "Understanding Muscle Signals"),
+        ("FREQUENCY BANDS", "Frequency Bands"),
+        ("TROUBLESHOOTING", "Troubleshooting"),
+        ("ABOUT EMG", "About This Laboratory"),
     ]
 
     def __init__(self) -> None:
@@ -599,7 +613,7 @@ class EMGHelpOverlay:
                 ("• UNKNOWN: Signal loss or invalid leads. Suspends command generation to prevent erroneous actions.", False, COLOR_ROSE),
                 ("Temporal Debounce: Sustained 100 ms duration required to confirm; 300 ms refractory cooldown.", False, COLOR_SECONDARY_ACCENT),
             ]
-        else:  # UDP Streaming
+        elif tab_idx == 5:  # UDP Streaming
             lines = [
                 ("UDP STREAMING & UNITY 3D DIGITAL TWIN INTEGRATION", True, COLOR_PRIMARY_ACCENT),
                 ("• Network Address: 127.0.0.1 (Localhost) | Port: 5006 (UDP Broadcast).", False, COLOR_TEXT_PRIMARY),
@@ -609,6 +623,38 @@ class EMGHelpOverlay:
                 ("    - Continuous: Flexor & Extensor envelope values drive procedural object deformation / scaling.", False, COLOR_TEXT_PRIMARY),
                 ("    - Discrete: HAND_CLENCH creates 3D primitives; DOUBLE_CLENCH triggers object deletion.", False, COLOR_TEXT_PRIMARY),
                 ("• Diagnostics: Status bar indicates UDP ACTIVE and displays sent packet count and rate.", False, COLOR_TEXT_PRIMARY),
+            ]
+        elif tab_idx == 6:
+            lines = [
+                ("UNDERSTANDING THE LIVE MUSCLE SIGNALS", True, COLOR_PRIMARY_ACCENT),
+                ("CH1 is the anterior forearm flexor compartment; CH2 is the posterior extensor compartment.", False, COLOR_TEXT_PRIMARY),
+                ("The waveform is a simulated surface EMG voltage trace in microvolts, not a clinical measurement.", False, COLOR_TEXT_PRIMARY),
+                ("The envelope is the smoothed positive signal used to show changing muscle activation over time.", False, COLOR_TEXT_PRIMARY),
+                ("The anatomical view uses the same scenario activation values to illuminate the corresponding masks.", False, COLOR_SECONDARY_ACCENT),
+            ]
+        elif tab_idx == 7:
+            lines = [
+                ("FREQUENCY BANDS & SPECTRAL VIEW", True, COLOR_PRIMARY_ACCENT),
+                ("The PSD panel shows Welch power density from 5 to 500 Hz for both channels.", False, COLOR_TEXT_PRIMARY),
+                ("MDF is the frequency dividing total power into two equal halves; MNF is the power-weighted mean frequency.", False, COLOR_TEXT_PRIMARY),
+                ("The displayed curves are calculated from the filtered signal buffer and are not invented dashboard values.", False, COLOR_TEXT_PRIMARY),
+                ("Use FATIGUE-LIKE to observe the simulator's configured spectral shift behavior.", False, COLOR_SECONDARY_ACCENT),
+            ]
+        elif tab_idx == 8:
+            lines = [
+                ("TROUBLESHOOTING & SAFE OPERATION", True, COLOR_PRIMARY_ACCENT),
+                ("If the view is crowded, enlarge the window or use the SIGNALS and SCENARIOS tabs to focus the workspace.", False, COLOR_TEXT_PRIMARY),
+                ("If the signal is flat, check that SIGNAL LOSS is not selected and that the header reports ONLINE.", False, COLOR_TEXT_PRIMARY),
+                ("If Unity is not receiving packets, start UDP and confirm localhost port 5006 is available.", False, COLOR_TEXT_PRIMARY),
+                ("The footer disclaimer is intentional: this is a synthetic research and teaching instrument.", False, COLOR_SECONDARY_ACCENT),
+            ]
+        else:
+            lines = [
+                ("ABOUT THIS EMG LABORATORY", True, COLOR_PRIMARY_ACCENT),
+                ("This dashboard is a two-channel synthetic surface EMG laboratory for signal-processing education.", False, COLOR_TEXT_PRIMARY),
+                ("It preserves a 1000 Hz acquisition model, configurable scenarios, DSP processing, gesture classification, and UDP output.", False, COLOR_TEXT_PRIMARY),
+                ("Anatomical images are visual context for the simulated flexor and extensor compartments.", False, COLOR_TEXT_PRIMARY),
+                ("No result should be interpreted as a diagnosis, clinical measurement, or medical recommendation.", False, COLOR_ROSE),
             ]
 
         cur_y = y

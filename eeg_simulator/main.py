@@ -79,12 +79,8 @@ def main() -> None:
     def toggle_udp_stream() -> None:
         if udp_sender.is_active():
             udp_sender.stop()
-            dashboard.btn_udp.active = False
-            dashboard.btn_udp.text = "START UDP"
         else:
-            success = udp_sender.start()
-            dashboard.btn_udp.active = success
-            dashboard.btn_udp.text = "STOP UDP" if success else "UDP ERROR"
+            udp_sender.start()
 
     dashboard.btn_udp.callback = toggle_udp_stream
 
@@ -188,6 +184,10 @@ def main() -> None:
                     udp_sender.current_packet_rate,
                     udp_sender.packets_sent,
                     udp_sender.bytes_sent,
+                    udp_sender.send_errors,
+                    udp_sender.socket_errors,
+                    udp_sender.last_successful_send_time,
+                    udp_sender.last_error,
                 )
                 telemetry = tracker.get_summary_strings()
 

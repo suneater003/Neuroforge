@@ -502,7 +502,7 @@ class Dashboard:
         self.btn_udp = UIButton(
             pygame.Rect(transport_start_x + 2 * (transport_btn_w + transport_gap), row1_y + 1, transport_btn_w, 24),
             "START UDP",
-            is_toggle=True,
+            is_toggle=False,
             color_active=COLOR_EMERALD,
         )
 
@@ -718,6 +718,9 @@ class Dashboard:
             if event.type in (pygame.KEYDOWN, pygame.MOUSEBUTTONDOWN):
                 self.in_startup = False
                 self.startup_timer = 0.0
+                # U remains actionable while it dismisses the startup splash.
+                if event.type == pygame.KEYDOWN and event.key == pygame.K_u and self.btn_udp.callback:
+                    self.btn_udp.callback()
             return
 
         # 3. Exit modal intercepts events if open
@@ -751,7 +754,6 @@ class Dashboard:
                 self._reset_simulation()
                 return
             elif event.key == pygame.K_u:
-                self.btn_udp.active = not self.btn_udp.active
                 if self.btn_udp.callback:
                     self.btn_udp.callback()
                 return
@@ -833,6 +835,9 @@ class Dashboard:
         dt: float,
     ) -> None:
         """Render complete desktop simulation dashboard with multi-layer depth."""
+        udp_active = telemetry.get("udp", "UDP: STANDBY") == "UDP: ACTIVE"
+        self.btn_udp.active = udp_active
+        self.btn_udp.text = "STOP UDP" if udp_active else "START UDP"
         if self.in_startup:
             self.startup_timer -= dt
             if self.startup_timer <= 0:
@@ -1043,7 +1048,7 @@ class Dashboard:
             (telemetry.get("uptime", "00:00:00"), COLOR_WARM_PALE, None),
             (telemetry.get("processing", "DSP: 0.0 ms"), COLOR_AMBER, None),
             (telemetry.get("fps", "FPS: 60"), COLOR_PRIMARY_TEXT, None),
-            ("UDP: ACTIVE" if self.btn_udp.active else "UDP: STANDBY", COLOR_EMERALD if self.btn_udp.active else COLOR_TEXT_MUTED, COLOR_EMERALD if self.btn_udp.active else None),
+            (telemetry.get("udp", "UDP: STANDBY"), COLOR_EMERALD if telemetry.get("udp", "UDP: STANDBY") == "UDP: ACTIVE" else COLOR_TEXT_MUTED, COLOR_EMERALD if telemetry.get("udp", "UDP: STANDBY") == "UDP: ACTIVE" else None),
             ("DSP: BUTTERWORTH", COLOR_PRIMARY_ACCENT, None),
             ("4-CH | 256 Hz", COLOR_PRIMARY_TEXT, COLOR_PRIMARY_ACCENT),
         ]

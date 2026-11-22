@@ -30,6 +30,9 @@ class UDPSender:
         self.packets_sent: int = 0
         self.bytes_sent: int = 0
         self.send_errors: int = 0
+        self.socket_errors: int = 0
+        self.last_error: str = ""
+        self.last_successful_send_time: float = 0.0
         self.current_packet_rate: float = 0.0
         self._rate_window_start = time.time()
         self._rate_counter: int = 0
@@ -47,6 +50,9 @@ class UDPSender:
                 self.packets_sent = 0
                 self.bytes_sent = 0
                 self.send_errors = 0
+                self.socket_errors = 0
+                self.last_error = ""
+                self.last_successful_send_time = 0.0
                 self._rate_window_start = time.time()
                 self._rate_counter = 0
                 return True
@@ -100,7 +106,11 @@ class UDPSender:
         }
         """
         now = time.time()
-        if not self._active or (now - self._last_send_time) < self.interval_sec:
+        # A confirmed gesture event appears on exactly one classifier tick and is never
+        # repeated, so a packet carrying one must bypass the rate limiter; otherwise the
+        # event is silently lost and Unity never receives the discrete command.
+        rate_limited = (now - self._last_send_time) < self.interval_sec
+        if not self._active or (rate_limited and new_event is None):
             return False
 
         self._last_send_time = now
@@ -125,6 +135,7 @@ class UDPSender:
                 self.packets_sent += 1
                 self.bytes_sent += len(payload_bytes)
                 self._rate_counter += 1
+                self.last_successful_send_time = now
 
                 # Update live transmission rate calculation
                 dt_rate = now - self._rate_window_start
@@ -134,10 +145,14 @@ class UDPSender:
                     self._rate_window_start = now
 
                 return True
-            except (BlockingIOError, socket.error):
+            except (BlockingIOError, socket.error) as err:
                 # Normal non-blocking socket buffer condition
+                self.send_errors += 1
+                self.socket_errors += 1
+                self.last_error = str(err)
                 return False
             except Exception as err:
                 self.send_errors += 1
+                self.last_error = str(err)
                 print(f"[UDPSender] Non-fatal transmission exception: {err}")
                 return False
