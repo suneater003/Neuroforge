@@ -1,276 +1,249 @@
 """
-Scientific Laboratory Dashboard Visualization Module for Surface EMG.
-Emerald Research Studio Design System.
-Responsive desktop layout supporting resolutions from 1100x700 to 4K.
-Renders:
-1. Header bar with telemetry, FPS, DSP latency, scenario status, UDP state, and Help button.
-2. Dual-channel oscilloscope (CH1 Flexor & CH2 Extensor) with raw/filtered toggle and luminous traces.
-3. Rectified & Linear Envelope oscilloscope showing signal conditioning dynamics.
-4. Welch Power Spectral Density (PSD) spectrum with MDF and MNF frequency markers.
-5. 2D vector forearm muscle activity visualizer (completely dynamic and visibly active).
-6. Continuous Muscle Control panel with large visual activation meters (Flexor & Extensor).
-7. Dedicated Gesture Classifier panel (Current Gesture, Confidence, Duration, State, Event History).
-8. Simulation Scenarios bench (12 standard presets + dedicated CUSTOM scenario button).
-9. Continuous parameter sliders bench (Titled "CONTINUOUS CONTROL & SIGNAL PARAMETERS").
-10. Bottom operational transport buttons (PAUSE, RESET, MODE, DEBUG, UDP).
-11. Persistent scientific disclaimer & keyboard shortcut legend.
-12. In-dashboard comprehensive Help & Scientific Reference Modal Overlay ([?] HELP, [H], [F1]).
-13. Engineering debug overlay (default OFF).
-14. Exit confirmation modal.
+EMG Simulation Laboratory - diagnostic dashboard (redesigned on the shared ui_kit design system).
+
+Views (Tab / header tabs):
+  OVERVIEW  - dual-channel oscilloscope, rectified signal + linear envelope, continuous muscle
+              activation (illustrative anatomy, CH1/CH2 meters, centre-zero differential) and
+              discrete gesture recognition (gesture, confidence, duration, events, Unity mapping).
+  SIGNALS   - oscilloscope, envelope, Welch spectrum with MDF/MNF markers, per-channel features.
+  SCENARIOS - the 13 scenarios (stimulus -> expected classifier output) and the 6 custom controls.
+
+Terminology (shared glossary, docs/DASHBOARD_REDESIGN_REPORT.md): scenarios are stimuli
+(e.g. RELAXED), the classifier reports states (e.g. REST) and Unity executes commands
+(e.g. CONFIRM). Recognised gesture and Unity command are shown separately; the Unity
+command is the studio's documented mapping for the active gesture profile (read from the
+studio's settings file), not a confirmation of reception or execution.
 """
 
-from typing import Callable, Dict, List, Optional, Tuple, Any
+import os
+from typing import Dict, List, Optional, Tuple
+
 import numpy as np
 import pygame
 
-from config import (
-    CHANNEL_COLORS,
-    CHANNEL_KEYS,
-    CHANNEL_NAMES,
-    CLASSIFIER_LABEL_TEXT,
-    COLOR_AMBER,
-    COLOR_BG,
-    COLOR_BLUE,
-    COLOR_CH1,
-    COLOR_CH2,
-    COLOR_CH1_ENV,
-    COLOR_CH2_ENV,
-    COLOR_CYAN,
-    COLOR_EMERALD,
-    COLOR_GRID_LINE,
-    COLOR_GRID_SUBTLE,
-    COLOR_PANEL_ALT,
-    COLOR_PANEL_BG,
-    COLOR_PANEL_BORDER,
-    COLOR_PANEL_HEADER,
-    COLOR_PURPLE,
-    COLOR_ROSE,
-    COLOR_TEXT_MUTED,
-    COLOR_TEXT_PRIMARY,
-    COLOR_TEXT_SECONDARY,
-    DEFAULT_VOLTAGE_SCALE_UV,
-    DISCLAIMER_TEXT,
-    DISPLAY_SAMPLES,
-    ENVELOPE_COLORS,
-    LAYOUT_BREAKPOINT_COMPACT,
-    MIN_WINDOW_HEIGHT,
-    MIN_WINDOW_WIDTH,
-    NUM_CHANNELS,
-    PSD_FMAX_HZ,
-    SAMPLE_RATE_HZ,
-)
-from controls import UIButton, UISlider
-from dashboard_ui import (
-    COLOR_BG_SEC,
-    COLOR_PRIMARY_ACCENT,
-    COLOR_SECONDARY_ACCENT,
-    EMGHelpOverlay,
-    draw_card,
-    draw_luminous_line,
-    draw_status_pill,
-    get_radial_glow,
-    get_vertical_gradient,
-)
-from data_models import (
-    ChannelFeatures,
-    ClassifierState,
-    GestureClass,
-    GestureEvent,
-    GestureState,
-    TelemetryState,
-)
-from muscle_visualization import MuscleVisualization
+from config import DISPLAY_SAMPLES, SAMPLE_RATE_HZ, UDP_HOST, UDP_PORT
+from data_models import GestureState, TelemetryState
 from scenarios import SCENARIOS, ScenarioController
+import ui_kit as K
+from ui_kit import Button, Slider
+
+THEME = K.EMG_THEME
+FLEX_C = (52, 211, 153)     # CH1 flexor - emerald
+EXT_C = (64, 190, 236)      # CH2 extensor - teal/sky
+WINDOW_SEC = DISPLAY_SAMPLES / SAMPLE_RATE_HZ
+CHANNELS = [("forearm_flexor", "CH1 Flexor", "anterior forearm", FLEX_C),
+            ("forearm_extensor", "CH2 Extensor", "posterior forearm", EXT_C)]
+HOTKEYS = {"RELAXED": "1", "LIGHT CONTRACTION": "2", "EXTENSOR CONTRACTION": "3", "STRONG BOTH": "4",
+           "SUSTAINED CONTRACTION": "5", "INTERMITTENT CONTRACTION": "6", "DOUBLE CLENCH": "7",
+           "FATIGUE-LIKE SIMULATION": "8", "MOTION ARTIFACT": "9", "50 Hz MAINS INTERFERENCE": "M",
+           "POOR ELECTRODE CONTACT": "P", "SIGNAL LOSS": "0", "CUSTOM": "C"}
+# Expected classifier output per scenario - measured through the real generator->DSP->classifier
+# chain (8 s per scenario, see DASHBOARD_REDESIGN_REPORT.md).
+EXPECTED = {"RELAXED": "REST", "LIGHT CONTRACTION": "FLEXOR_ACTIVATION", "EXTENSOR CONTRACTION": "EXTENSOR_ACTIVATION",
+            "STRONG BOTH": "HAND_CLENCH", "SUSTAINED CONTRACTION": "HAND_CLENCH (one event)",
+            "INTERMITTENT CONTRACTION": "repeated FLEXOR_ACTIVATION", "DOUBLE CLENCH": "HAND_CLENCH then DOUBLE_CLENCH",
+            "FATIGUE-LIKE SIMULATION": "HAND_CLENCH, falling MDF", "MOTION ARTIFACT": "REST · quality DEGRADED",
+            "50 Hz MAINS INTERFERENCE": "REST · quality DEGRADED", "POOR ELECTRODE CONTACT": "REST · quality DEGRADED",
+            "SIGNAL LOSS": "UNKNOWN · quality INVALID", "CUSTOM": "depends on the custom levels"}
+# Stimulus-only descriptions (what the synthetic generator does). Classifier states are shown
+# separately as the expected output, so stimulus and detected state are never mixed.
+STIMULUS = {
+    "RELAXED": "Baseline activity on both channels, low noise floor.",
+    "LIGHT CONTRACTION": "Isolated flexor contraction: high CH1, low CH2.",
+    "EXTENSOR CONTRACTION": "Isolated extensor contraction: high CH2, low CH1.",
+    "STRONG BOTH": "Bilateral co-contraction: both channels high together.",
+    "SUSTAINED CONTRACTION": "Co-contraction held continuously over time.",
+    "INTERMITTENT CONTRACTION": "Cyclic flexor contraction and relaxation.",
+    "DOUBLE CLENCH": "Two 450 ms co-contraction pulses, 300 ms apart, every 3.2 s.",
+    "FATIGUE-LIKE SIMULATION": "Sustained co-contraction with a slowly falling median frequency.",
+    "MOTION ARTIFACT": "Cable movement: low-frequency sway and transients.",
+    "50 Hz MAINS INTERFERENCE": "Power-line pickup: 50 Hz sinusoid in the raw signal.",
+    "POOR ELECTRODE CONTACT": "High skin impedance: elevated noise and instability.",
+    "SIGNAL LOSS": "Detached lead: no physiological signal, flagged invalid.",
+    "CUSTOM": "Direct control of activation and environment levels.",
+}
+SCEN_TITLE = {"LIGHT CONTRACTION": "FLEXOR CONTRACTION", "STRONG BOTH": "CO-CONTRACTION (CLENCH)",
+              "FATIGUE-LIKE SIMULATION": "FATIGUE-LIKE", "50 Hz MAINS INTERFERENCE": "50 Hz MAINS",
+              "POOR ELECTRODE CONTACT": "POOR CONTACT", "INTERMITTENT CONTRACTION": "INTERMITTENT",
+              "SUSTAINED CONTRACTION": "SUSTAINED CLENCH"}
+
+
+def unity_mapping(gesture: str, duration_ms: float, profile: str) -> Tuple[str, str]:
+    """(menu command, continuous-mode effect) the studio applies to a recognised gesture."""
+    imm = profile != "Classic"
+    if gesture == "FLEXOR_ACTIVATION":
+        return ("BACK (hold ≥ 1 s)" if imm and duration_ms >= 1000 else "PREVIOUS"), "move −"
+    if gesture == "EXTENSOR_ACTIVATION":
+        return "NEXT", "move +"
+    if gesture == "HAND_CLENCH":
+        return ("CONFIRM" if imm else "CONFIRM after double-clench window"), "lock / finish"
+    if gesture == "DOUBLE_CLENCH":
+        return ("ignored (clench already confirmed)" if imm else "BACK"), "lock / finish"
+    if gesture == "UNKNOWN":
+        return "none (invalid signal)", "neutral"
+    return "none", "stop (neutral)"
+
+
+def emg_quality(raw: np.ndarray, filtered: np.ndarray, signal_valid: bool) -> Tuple[str, str]:
+    """INVALID: generator reports no valid signal. DEGRADED: out-of-band residual (raw-filtered)
+    exceeds 50 % of raw variance on a channel (measured: normal scenarios <= 0.33,
+    artifact/mains/poor-contact >= 0.57). Display-side check; not transmitted."""
+    if not signal_valid:
+        return "INVALID", "signal flagged invalid (lead off / signal loss)"
+    n = int(0.5 * SAMPLE_RATE_HZ)
+    r, f = np.asarray(raw)[:, -n:], np.asarray(filtered)[:, -n:]
+    resid = np.var(r - f, axis=1) / np.maximum(np.var(r, axis=1), 1e-9)
+    if np.max(resid) > 0.5:
+        ch = "CH1" if resid[0] >= resid[1] else "CH2"
+        return "DEGRADED", f"{ch}: out-of-band residual ratio {np.max(resid):.2f} (limit 0.50)"
+    return "VALID", "both channels within band"
+
+
+class _Anatomy:
+    """Pre-processed illustrative forearm views: cropped to the limb, rotated horizontal,
+    base darkened/desaturated (the source renders are overexposed), masks recoloured."""
+
+    def __init__(self):
+        self.ok = False
+        self.views: Dict[str, Tuple[pygame.Surface, pygame.Surface]] = {}
+        self._scaled: Dict[Tuple, Tuple[pygame.Surface, pygame.Surface]] = {}
+        root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "anatomy")
+        try:
+            for view, base, mask, col in (
+                ("anterior", "previews/upper_limb/forearm_anterior_base.png", "masks/flexor_mask_anterior.png", FLEX_C),
+                ("posterior", "previews/upper_limb/forearm_posterior_base.png", "masks/extensor_mask_posterior.png", EXT_C),
+            ):
+                b = pygame.image.load(os.path.join(root, base)).convert_alpha()
+                m = pygame.image.load(os.path.join(root, mask)).convert_alpha()
+                # Masks are greyscale (opaque RGBA after load): bound them by brightness, not alpha.
+                mg = pygame.surfarray.array3d(m).max(axis=2)
+                xs, ys = np.nonzero(mg > 8)
+                mbox = pygame.Rect(int(xs.min()), int(ys.min()), int(xs.max() - xs.min() + 1), int(ys.max() - ys.min() + 1))
+                box = b.get_bounding_rect(min_alpha=20).union(mbox).inflate(16, 8).clip(b.get_rect())
+                b, m = b.subsurface(box).copy(), m.subsurface(box).copy()
+                b, m = pygame.transform.rotate(b, 90), pygame.transform.rotate(m, 90)
+                arr = pygame.surfarray.pixels3d(b)
+                grey = arr.mean(axis=2, keepdims=True)
+                arr[...] = np.clip((0.35 * arr + 0.65 * grey) * 0.52 + 6, 0, 255).astype(np.uint8)
+                del arr
+                tint = pygame.Surface(m.get_size(), pygame.SRCALPHA)
+                tint.fill((*col, 0))
+                ma = pygame.surfarray.array3d(m).mean(axis=2) if m.get_bitsize() >= 24 else np.zeros(m.get_size())
+                alpha = pygame.surfarray.pixels_alpha(tint)
+                mask_alpha = pygame.surfarray.array_alpha(m)
+                alpha[...] = np.clip(np.minimum(ma, mask_alpha) * 1.0, 0, 255).astype(np.uint8)
+                del alpha
+                self.views[view] = (b, tint)
+            self.ok = True
+        except Exception as exc:  # missing assets: panel shows meters only
+            print(f"[EMG dashboard] anatomy assets unavailable: {exc}")
+
+    def scaled(self, view: str, h: int) -> Optional[Tuple[pygame.Surface, pygame.Surface]]:
+        if not self.ok or h < 8:
+            return None
+        key = (view, h)
+        if key not in self._scaled:
+            b, t = self.views[view]
+            w = int(b.get_width() * h / b.get_height())
+            self._scaled[key] = (pygame.transform.smoothscale(b, (w, h)), pygame.transform.smoothscale(t, (w, h)))
+        return self._scaled[key]
 
 
 class Dashboard:
-    """Master Desktop Layout and Rendering Orchestrator for EMG Simulation."""
+    """EMG diagnostic dashboard. Public API kept for main.py and the existing tests."""
+
+    VIEWS = ["OVERVIEW", "SIGNALS", "SCENARIOS"]
 
     def __init__(self, surface: pygame.Surface, scenario_ctrl: ScenarioController) -> None:
         self.surface = surface
         self.scenario_ctrl = scenario_ctrl
         self.source = scenario_ctrl.source
+        self.ui = K.UI(THEME)
+        self.toast = K.Toast()
+        self.active_view = "OVERVIEW"
+        self.active_nav_tab = "OVERVIEW"
+        self.is_paused = False
+        self.show_debug = False
+        self.show_help = False
+        self.exit_dialog_open = False
+        self.is_filtered_view = True
+        self.voltage_scale_uv = 250.0
+        self.runtime: Dict = {}
+        self.active_slider: Optional[Slider] = None
+        self.scenario_cards: List[Tuple[pygame.Rect, str]] = []
+        self._anatomy: Optional[_Anatomy] = None
 
-        # Display states
-        self.is_paused: bool = False
-        self.is_filtered_view: bool = True
-        self.show_debug: bool = False       # Debug overlay MUST be OFF by default
-        self.exit_dialog_open: bool = False
-        self.voltage_scale_uv: float = DEFAULT_VOLTAGE_SCALE_UV
-        self.active_nav_tab: str = "OVERVIEW"
-        self.nav_buttons: Dict[str, pygame.Rect] = {}
+        self.nav_buttons = [Button(v, lambda v=v: self._on_nav_tab_click(v), kind="tab") for v in self.VIEWS]
+        self.btn_pause = Button("Pause", self.toggle_pause)
+        self.btn_reset = Button("Reset", self.reset_simulation)
+        self.btn_udp = Button("Start sending", None)
+        self.btn_debug = Button("Debug", self._toggle_debug)
+        self.btn_help = Button("Help", self.toggle_help)
+        self.btn_raw = Button("Raw", lambda: self._set_filtered(False))
+        self.btn_filt = Button("Filtered", lambda: self._set_filtered(True))
+        self.btn_filt.active = True
+        self.btn_exit_cancel = Button("Cancel", lambda: setattr(self, "exit_dialog_open", False))
+        self.btn_exit_confirm = Button("Exit", self._confirm_exit, kind="danger")
 
-        # Visual subcomponents
-        self.muscle_vis = MuscleVisualization()
-        self.help_overlay = EMGHelpOverlay()
+        src = self.source
+        pct = "{:.0%}"
+        self.slider_ch1_act = Slider("CH1 flexor activation", 0.0, 1.0, src.target_activation[0], "", self._on_ch1_slider, "ch1", pct, "target level (switches to CUSTOM)")
+        self.slider_ch2_act = Slider("CH2 extensor activation", 0.0, 1.0, src.target_activation[1], "", self._on_ch2_slider, "ch2", pct, "target level (switches to CUSTOM)")
+        self.slider_noise = Slider("Noise floor", 0.5, 20.0, src.noise_floor_uv, "µV", lambda v: src.set_parameters(noise_floor_uv=v), "noise", help_text="broadband electrode noise")
+        self.slider_mains = Slider("50 Hz mains", 0.0, 80.0, src.mains_50hz_amp_uv, "µV", lambda v: src.set_parameters(mains_50hz_amp_uv=v), "mains", help_text="power-line interference")
+        self.slider_artifact = Slider("Motion artifact", 0.0, 2.0, src.artifact_strength, "×", lambda v: src.set_parameters(artifact_strength=v), "artifact", "{:.2f}", "movement artifact gain")
+        self.slider_scale = Slider("Oscilloscope range", 100.0, 600.0, self.voltage_scale_uv, "µV", self._on_scale_slider, "scale", "{:.0f}", "display only (±)")
+        self.sliders = [self.slider_ch1_act, self.slider_ch2_act, self.slider_noise, self.slider_mains, self.slider_artifact, self.slider_scale]
+        self._update_scenario_button_states()
+        self.resize(surface.get_size())
 
-        # Warning / notification toast banner
-        self.toast_message: Optional[str] = None
-        self.toast_timer: float = 0.0
+    # ------------------------------------------------------------------ public API
+    def resize(self, size: Tuple[int, int]) -> None:
+        self.ui.set_size(*size)
+        self._layout(*size)
 
-        # UI Fonts cache
-        self._init_fonts()
-
-        # Initialize interactive widgets
-        self.scenario_buttons: List[UIButton] = []
-        self.sliders: List[UISlider] = []
-        self._build_controls()
-
-        # Compute initial layout geometry
-        self.resize(self.surface.get_size())
-
-    def _init_fonts(self) -> None:
-        """Initialize clean modern typography with system fallbacks."""
-        font_candidates = ["Segoe UI", "Inter", "Roboto", "Helvetica Neue", "Arial"]
-
-        def get_font(size: int, bold: bool = False) -> pygame.font.Font:
-            for name in font_candidates:
-                f = pygame.font.SysFont(name, size, bold=bold)
-                if f is not None:
-                    return f
-            return pygame.font.Font(None, size)
-
-        self.font_title = get_font(18, bold=True)
-        self.font_subtitle = get_font(12, bold=False)
-        self.font_panel_header = get_font(13, bold=True)
-        self.font_body = get_font(12, bold=False)
-        self.font_mono = get_font(12, bold=True)
-        self.font_mono_small = get_font(11, bold=False)
-        self.font_small = get_font(11, bold=False)
-        self.font_tiny = get_font(10, bold=False)
-
-    def _build_controls(self) -> None:
-        """Instantiate scenario buttons, transport buttons, and parameter sliders."""
-        dummy_rect = pygame.Rect(0, 0, 10, 10)
-
-        # 1. Header Help Button
-        self.btn_help = UIButton(
-            dummy_rect,
-            "[?] HELP",
-            callback=self.toggle_help,
-            color_active=COLOR_PRIMARY_ACCENT,
-        )
-
-        # 2. Transport & Utility Buttons
-        self.btn_pause = UIButton(
-            dummy_rect,
-            "PAUSE",
-            callback=self.toggle_pause,
-            color_active=COLOR_AMBER,
-        )
-        self.btn_reset = UIButton(
-            dummy_rect,
-            "RESET",
-            callback=self.reset_simulation,
-            color_active=COLOR_PRIMARY_ACCENT,
-        )
-        self.btn_filter_mode = UIButton(
-            dummy_rect,
-            "MODE: FILTERED",
-            callback=self.toggle_filter_mode,
-            color_active=COLOR_PRIMARY_ACCENT,
-        )
-        self.btn_debug = UIButton(
-            dummy_rect,
-            "DEBUG: OFF",
-            callback=self.toggle_debug,
-            color_active=COLOR_PURPLE,
-        )
-        self.btn_udp = UIButton(
-            dummy_rect,
-            "START UDP",
-            color_active=COLOR_EMERALD,
-            is_toggle=True,
-        )
-
-        # 3. Scenario Bench Buttons (13 Scenarios: 12 Presets + CUSTOM)
-        self.scenario_buttons = []
-        for s in SCENARIOS:
-            btn = UIButton(
-                dummy_rect,
-                s.label,
-                callback=lambda key=s.key: self.select_scenario(key),
-                color_active=COLOR_PRIMARY_ACCENT,
-                tooltip=s.description,
-            )
-            if s.key == self.scenario_ctrl.active_scenario:
-                btn.active = True
-            self.scenario_buttons.append(btn)
-
-        # 4. Interactive Parameter Sliders
-        self.slider_ch1_act = UISlider(
-            dummy_rect,
-            "CH1 Flexor Activation",
-            min_val=0.0,
-            max_val=1.0,
-            initial_val=self.source.current_activation[0],
-            unit="",
-            callback=lambda val: self._on_ch1_slider(val),
-            decimals=2,
-        )
-        self.slider_ch2_act = UISlider(
-            dummy_rect,
-            "CH2 Extensor Activation",
-            min_val=0.0,
-            max_val=1.0,
-            initial_val=self.source.current_activation[1],
-            unit="",
-            callback=lambda val: self._on_ch2_slider(val),
-            decimals=2,
-        )
-        self.slider_noise = UISlider(
-            dummy_rect,
-            "Baseline Noise Floor",
-            min_val=0.5,
-            max_val=20.0,
-            initial_val=self.source.noise_floor_uv,
-            unit="µV",
-            callback=lambda val: self.source.set_parameters(noise_floor_uv=val),
-            decimals=1,
-        )
-        self.slider_mains = UISlider(
-            dummy_rect,
-            "50 Hz Mains Interference",
-            min_val=0.0,
-            max_val=80.0,
-            initial_val=self.source.mains_50hz_amp_uv,
-            unit="µV",
-            callback=lambda val: self.source.set_parameters(mains_50hz_amp_uv=val),
-            decimals=1,
-        )
-        self.slider_artifact = UISlider(
-            dummy_rect,
-            "Motion Artifact Strength",
-            min_val=0.0,
-            max_val=2.0,
-            initial_val=self.source.artifact_strength,
-            unit="x",
-            callback=lambda val: self.source.set_parameters(artifact_strength=val),
-            decimals=2,
-        )
-        self.slider_scale = UISlider(
-            dummy_rect,
-            "Oscilloscope Range",
-            min_val=100.0,
-            max_val=600.0,
-            initial_val=self.voltage_scale_uv,
-            unit="µV",
-            callback=lambda val: self._on_scale_slider(val),
-            decimals=0,
-        )
-
-        self.sliders = [
-            self.slider_ch1_act,
-            self.slider_ch2_act,
-            self.slider_noise,
-            self.slider_mains,
-            self.slider_artifact,
-            self.slider_scale,
-        ]
+    def trigger_toast(self, msg: str, duration: float = 2.2) -> None:
+        self.toast.show(msg, duration)
 
     def toggle_help(self) -> None:
-        """Toggle in-dashboard User Guide & Scientific Reference Modal."""
-        self.help_overlay.toggle()
+        self.show_help = not self.show_help
+
+    def toggle_pause(self) -> None:
+        self.is_paused = not self.is_paused
+        self.btn_pause.active = self.is_paused
+        self.btn_pause.text = "Resume" if self.is_paused else "Pause"
+        self.trigger_toast("Simulation paused" if self.is_paused else "Simulation resumed")
+
+    def reset_simulation(self) -> None:
+        self.source.reset()
+        self.scenario_ctrl.apply_scenario("RELAXED")
+        self.is_paused = False
+        self.btn_pause.active = False
+        self.btn_pause.text = "Pause"
+        self._sync_sliders()
+        self._update_scenario_button_states()
+        self.trigger_toast("Reset to RELAXED scenario")
+
+    def select_scenario(self, scenario_key: str) -> None:
+        self.scenario_ctrl.apply_scenario(scenario_key)
+        self._update_scenario_button_states()
+        self._sync_sliders()
+        self.trigger_toast(f"Scenario: {scenario_key}")
+
+    def _update_scenario_button_states(self) -> None:
+        is_custom = self.scenario_ctrl.active_scenario == "CUSTOM"
+        for s in self.sliders[:5]:
+            s.is_highlighted = is_custom
+        self.slider_scale.is_highlighted = True
+
+    # ------------------------------------------------------------------ actions
+    def _sync_sliders(self) -> None:
+        src = self.source
+        self.slider_ch1_act.set_value(src.target_activation[0])
+        self.slider_ch2_act.set_value(src.target_activation[1])
+        self.slider_noise.set_value(src.noise_floor_uv)
+        self.slider_mains.set_value(src.mains_50hz_amp_uv)
+        self.slider_artifact.set_value(src.artifact_strength)
 
     def _on_ch1_slider(self, val: float) -> None:
         self.scenario_ctrl.active_scenario = "CUSTOM"
@@ -287,1039 +260,517 @@ class Dashboard:
     def _on_scale_slider(self, val: float) -> None:
         self.voltage_scale_uv = float(val)
 
-    def select_scenario(self, scenario_key: str) -> None:
-        """Trigger scenario change and synchronize slider positions."""
-        self.scenario_ctrl.apply_scenario(scenario_key)
-        self._update_scenario_button_states()
-        # Synchronize sliders
-        self.slider_ch1_act.set_value(self.source.target_activation[0])
-        self.slider_ch2_act.set_value(self.source.target_activation[1])
-        self.slider_noise.set_value(self.source.noise_floor_uv)
-        self.slider_mains.set_value(self.source.mains_50hz_amp_uv)
-        self.slider_artifact.set_value(self.source.artifact_strength)
-        self.trigger_toast(f"Scenario: {scenario_key}")
+    def _on_nav_tab_click(self, tab: str) -> None:
+        self.active_view = self.active_nav_tab = tab
+        self._layout(*self.surface.get_size())
 
-    def _update_scenario_button_states(self) -> None:
-        is_custom = (self.scenario_ctrl.active_scenario == "CUSTOM")
-        for btn in self.scenario_buttons:
-            for s in SCENARIOS:
-                if s.label == btn.text:
-                    btn.active = (s.key == self.scenario_ctrl.active_scenario)
-        # Highlight sliders when CUSTOM is active
-        for s in self.sliders:
-            s.is_highlighted = is_custom
+    def _set_filtered(self, on: bool) -> None:
+        self.is_filtered_view = on
+        self.btn_filt.active, self.btn_raw.active = on, not on
 
-    def toggle_pause(self) -> None:
-        self.is_paused = not self.is_paused
-        self.btn_pause.active = self.is_paused
-        self.btn_pause.text = "RESUME" if self.is_paused else "PAUSE"
-        self.trigger_toast("Simulation PAUSED" if self.is_paused else "Simulation RESUMED")
-
-    def reset_simulation(self) -> None:
-        self.source.reset()
-        self.scenario_ctrl.apply_scenario("RELAXED")
-        self._update_scenario_button_states()
-        self.slider_ch1_act.set_value(0.04)
-        self.slider_ch2_act.set_value(0.04)
-        self.slider_noise.set_value(3.5)
-        self.slider_mains.set_value(0.0)
-        self.slider_artifact.set_value(0.0)
-        self.is_paused = False
-        self.btn_pause.active = False
-        self.btn_pause.text = "PAUSE"
-        self.trigger_toast("Simulation Reset to Baseline")
-
-    def toggle_filter_mode(self) -> None:
-        self.is_filtered_view = not self.is_filtered_view
-        self.btn_filter_mode.text = "MODE: FILTERED" if self.is_filtered_view else "MODE: RAW"
-        self.btn_filter_mode.active = not self.is_filtered_view
-
-    def toggle_debug(self) -> None:
+    def _toggle_debug(self) -> None:
         self.show_debug = not self.show_debug
         self.btn_debug.active = self.show_debug
-        self.btn_debug.text = "DEBUG: ON" if self.show_debug else "DEBUG: OFF"
 
-    def trigger_toast(self, message: str, duration: float = 2.0) -> None:
-        self.toast_message = message
-        self.toast_timer = duration
+    def _confirm_exit(self) -> None:
+        self.exit_dialog_open = False
+        pygame.event.post(pygame.event.Event(pygame.QUIT))
 
-    def resize(self, size: Tuple[int, int]) -> None:
-        """Dynamically recompute panel bounding rectangles to fit window size."""
-        w = max(MIN_WINDOW_WIDTH, size[0])
-        h = max(MIN_WINDOW_HEIGHT, size[1])
-
-        # Header: fixed 54px height
-        self.rect_header = pygame.Rect(0, 0, w, 58)
-
-        # Footer disclaimer / status bar: fixed 32px height
-        self.rect_footer = pygame.Rect(0, h - 32, w, 32)
-
-        # Header Help button
-        self.btn_help.rect = pygame.Rect(w - 92, 14, 80, 28)
-        nav_x = max(300, w - 390)
-        self.nav_buttons = {
-            "OVERVIEW": pygame.Rect(nav_x, 14, 88, 28),
-            "SIGNALS": pygame.Rect(nav_x + 94, 14, 78, 28),
-            "SCENARIOS": pygame.Rect(nav_x + 178, 14, 98, 28),
-        }
-
-        # Usable canvas bounds
-        content_y = 66
-        content_h = h - content_y - 36
-        margin = 10
-
-        # Responsive column split
-        sidebar_w = 440 if w >= 1400 else (410 if w >= LAYOUT_BREAKPOINT_COMPACT else 380)
-        oscilloscope_w = w - sidebar_w - 3 * margin
-
-        self.rect_left_column = pygame.Rect(margin, content_y, oscilloscope_w, content_h)
-        self.rect_right_column = pygame.Rect(w - sidebar_w - margin, content_y, sidebar_w, content_h)
-
-        # ----------------------------------------------------------------------
-        # Left Column Layout:
-        # Top ~48%: Oscilloscope (CH1 Flexor & CH2 Extensor raw/filtered)
-        # Middle ~26%: Rectified & Envelope Oscilloscope
-        # Bottom ~26%: Power Spectral Density (PSD)
-        # ----------------------------------------------------------------------
-        gap = 8
-        avail_h = content_h - 2 * gap
-        h_osc = int(avail_h * 0.48)
-        h_rect = int(avail_h * 0.26)
-        h_psd = avail_h - h_osc - h_rect
-
-        self.rect_osc_panel = pygame.Rect(self.rect_left_column.x, content_y, oscilloscope_w, h_osc)
-        self.rect_rect_panel = pygame.Rect(self.rect_left_column.x, self.rect_osc_panel.bottom + gap, oscilloscope_w, h_rect)
-        self.rect_psd_panel = pygame.Rect(self.rect_left_column.x, self.rect_rect_panel.bottom + gap, oscilloscope_w, h_psd)
-
-        # Split main oscilloscope into CH1 and CH2 strips
-        osc_inner_h = h_osc - 34
-        strip_h = (osc_inner_h - 6) // 2
-        self.rect_ch1_strip = pygame.Rect(self.rect_osc_panel.x + 8, self.rect_osc_panel.y + 30, oscilloscope_w - 16, strip_h)
-        self.rect_ch2_strip = pygame.Rect(self.rect_osc_panel.x + 8, self.rect_ch1_strip.bottom + 6, oscilloscope_w - 16, strip_h)
-
-        # ----------------------------------------------------------------------
-        # Right Column Layout (Integrated Dual-Layer Processing Architecture):
-        # 1. Muscle Visualization (3D Anatomical Dual-View) (150-185px)
-        # 2. Continuous Muscle Control (Two large activation meters) (68-86px)
-        # 3. Dedicated Gesture Classifier Panel (100-130px)
-        # 4. Scenarios Bench (12 presets in 4 cols x 3 rows + full CUSTOM button)
-        # 5. Sliders Bench ("CONTINUOUS CONTROL & SIGNAL PARAMETERS") (120-150px)
-        # 6. Transport Controls Bar (34px)
-        # ----------------------------------------------------------------------
-        cur_y = content_y
-        if h >= 900:
-            h_muscle = 185
-            h_continuous = 86
-            h_gesture = 130
-            h_sliders = 150
-        elif h >= 760:
-            h_muscle = 165
-            h_continuous = 78
-            h_gesture = 115
-            h_sliders = 135
-        else:
-            h_muscle = 150
-            h_continuous = 68
-            h_gesture = 100
-            h_sliders = 120
-
-        self.rect_muscle_panel = pygame.Rect(self.rect_right_column.x, cur_y, sidebar_w, h_muscle)
-        cur_y += h_muscle + gap
-
-        self.rect_continuous_panel = pygame.Rect(self.rect_right_column.x, cur_y, sidebar_w, h_continuous)
-        cur_y += h_continuous + gap
-
-        self.rect_gesture_panel = pygame.Rect(self.rect_right_column.x, cur_y, sidebar_w, h_gesture)
-        cur_y += h_gesture + gap
-
-        # Bottom operational buttons row (height 34)
-        h_transport = 34
-        transport_y = self.rect_right_column.bottom - h_transport
-        self.rect_transport_panel = pygame.Rect(self.rect_right_column.x, transport_y, sidebar_w, h_transport)
-
-        # Sliders bench sits above transport buttons
-        sliders_y = transport_y - gap - h_sliders
-        self.rect_sliders_panel = pygame.Rect(self.rect_right_column.x, sliders_y, sidebar_w, h_sliders)
-
-        # Remaining height allocated to Scenarios Bench
-        scenarios_h = sliders_y - gap - cur_y
-        self.rect_scenarios_panel = pygame.Rect(self.rect_right_column.x, cur_y, sidebar_w, scenarios_h)
-
-        # Layout Transport Buttons
-        btn_w = (sidebar_w - 4 * 6) // 5
-        self.btn_pause.rect = pygame.Rect(self.rect_transport_panel.x, transport_y, btn_w, h_transport)
-        self.btn_reset.rect = pygame.Rect(self.btn_pause.rect.right + 6, transport_y, btn_w, h_transport)
-        self.btn_filter_mode.rect = pygame.Rect(self.btn_reset.rect.right + 6, transport_y, btn_w + 14, h_transport)
-        self.btn_debug.rect = pygame.Rect(self.btn_filter_mode.rect.right + 6, transport_y, btn_w, h_transport)
-        self.btn_udp.rect = pygame.Rect(self.btn_debug.rect.right + 6, transport_y, sidebar_w - (self.btn_debug.rect.right + 6 - self.rect_transport_panel.x), h_transport)
-
-        # Layout Scenario Buttons:
-        # First 12 presets in 4 columns x 3 rows!
-        # 13th button (CUSTOM) in dedicated bottom row!
-        scen_inner_w = sidebar_w - 16
-        scen_inner_h = scenarios_h - 28
-        h_custom_btn = 24
-        grid_avail_h = scen_inner_h - h_custom_btn - 6
-        cols = 4
-        rows = 3
-        col_w = (scen_inner_w - (cols - 1) * 6) // cols
-        row_h = (grid_avail_h - (rows - 1) * 6) // rows
-
-        for idx in range(min(12, len(self.scenario_buttons))):
-            btn = self.scenario_buttons[idx]
-            r = idx // cols
-            c = idx % cols
-            bx = self.rect_scenarios_panel.x + 8 + c * (col_w + 6)
-            by = self.rect_scenarios_panel.y + 24 + r * (row_h + 6)
-            btn.rect = pygame.Rect(bx, by, col_w, row_h)
-
-        # 13th button: CUSTOM scenario prominent card
-        if len(self.scenario_buttons) >= 13:
-            custom_btn = self.scenario_buttons[12]
-            custom_y = self.rect_scenarios_panel.y + 24 + 3 * (row_h + 6)
-            custom_btn.rect = pygame.Rect(self.rect_scenarios_panel.x + 8, custom_y, scen_inner_w, h_custom_btn)
-
-        # Layout Sliders in 2 columns x 3 rows with generous spacing
-        slid_inner_w = sidebar_w - 16
-        slid_cols = 2
-        slid_w = (slid_inner_w - 12) // 2
-        slid_y_step = 38
-        for i, s in enumerate(self.sliders):
-            col = i % slid_cols
-            row = i // slid_cols
-            sx = self.rect_sliders_panel.x + 8 + col * (slid_w + 12)
-            sy = self.rect_sliders_panel.y + 38 + row * slid_y_step
-            s.rect = pygame.Rect(sx, sy, slid_w, 8)
-
+    # ------------------------------------------------------------------ events
     def handle_event(self, event: pygame.event.Event) -> bool:
-        """Process keyboard, mouse, and control bench events."""
-        # 1. Help modal intercepts events if open
-        if self.help_overlay.handle_event(event, self.surface.get_rect()):
-            return True
-
-        # 2. Exit modal intercepts events if open
         if self.exit_dialog_open:
-            if event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_y:
-                    pygame.event.post(pygame.event.Event(pygame.QUIT))
-                    return True
-                elif event.key in (pygame.K_n, pygame.K_ESCAPE):
-                    self.exit_dialog_open = False
-                    return True
+            if event.type == pygame.KEYDOWN and event.key == pygame.K_y:
+                self._confirm_exit()
+            elif event.type == pygame.KEYDOWN and event.key in (pygame.K_n, pygame.K_ESCAPE):
+                self.exit_dialog_open = False
+            self.btn_exit_cancel.handle_event(event)
+            self.btn_exit_confirm.handle_event(event)
             return True
-
-        # 3. Check Header Help Button
-        if self.btn_help.handle_event(event):
+        if self.show_help:
+            if (event.type == pygame.KEYDOWN and event.key in (pygame.K_h, pygame.K_F1, pygame.K_ESCAPE)) or event.type == pygame.MOUSEBUTTONDOWN:
+                self.show_help = False
             return True
-
-        if event.type == pygame.MOUSEBUTTONUP and event.button == 1:
-            for tab, tab_rect in self.nav_buttons.items():
-                if tab_rect.collidepoint(event.pos):
-                    self.active_nav_tab = tab
-                    return True
-
-        # 4. Check sliders first to allow continuous dragging
-        for s in self.sliders:
-            if s.handle_event(event):
-                return True
-
-        # 5. Check scenario buttons
-        for btn in self.scenario_buttons:
-            if btn.handle_event(event):
-                return True
-
-        # 6. Check transport buttons
-        if self.btn_pause.handle_event(event):
-            return True
-        if self.btn_reset.handle_event(event):
-            return True
-        if self.btn_filter_mode.handle_event(event):
-            return True
-        if self.btn_debug.handle_event(event):
-            return True
-        if self.btn_udp.handle_event(event):
-            return True
-
-        # 7. Keyboard hotkeys
         if event.type == pygame.KEYDOWN:
-            if event.key in (pygame.K_h, pygame.K_F1):
+            k = event.key
+            keymap = {pygame.K_m: "50 Hz MAINS INTERFERENCE", pygame.K_p: "POOR ELECTRODE CONTACT",
+                      pygame.K_c: "CUSTOM", pygame.K_0: "SIGNAL LOSS"}
+            order = [s.key for s in SCENARIOS]
+            if k in (pygame.K_h, pygame.K_F1):
                 self.toggle_help()
-                return True
-            elif event.key == pygame.K_SPACE:
+            elif k == pygame.K_d:
+                self._toggle_debug()
+            elif k == pygame.K_SPACE:
                 self.toggle_pause()
+            elif k == pygame.K_u and self.btn_udp.callback:
+                self.btn_udp.callback()
+            elif k == pygame.K_f:
+                self._set_filtered(not self.is_filtered_view)
+            elif k == pygame.K_TAB:
+                self._on_nav_tab_click(self.VIEWS[(self.VIEWS.index(self.active_view) + 1) % 3])
+            elif k in keymap:
+                self.select_scenario(keymap[k])
+            elif pygame.K_1 <= k <= pygame.K_9:
+                self.select_scenario(order[k - pygame.K_1])
+            return True
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            for s in self.sliders:
+                if s.contains_point(event.pos):
+                    self.active_slider = s
+                    s.start_drag(event.pos)
+                    return True
+        if event.type == pygame.MOUSEMOTION and self.active_slider is not None:
+            self.active_slider.update_drag(event.pos)
+            return True
+        if event.type == pygame.MOUSEBUTTONUP and event.button == 1 and self.active_slider is not None:
+            self.active_slider.end_drag()
+            self.active_slider = None
+            return True
+        for b in self._buttons():
+            if b.handle_event(event):
                 return True
-            elif event.key == pygame.K_r:
-                self.reset_simulation()
-                return True
-            elif event.key == pygame.K_d:
-                self.toggle_debug()
-                return True
-            elif event.key == pygame.K_u:
-                if self.btn_udp.callback:
-                    self.btn_udp.callback()
-                return True
-            elif event.key == pygame.K_c:
-                self.select_scenario("CUSTOM")
-                return True
-            elif event.key == pygame.K_1:
-                self.select_scenario("RELAXED")
-                return True
-            elif event.key == pygame.K_2:
-                self.select_scenario("LIGHT CONTRACTION")
-                return True
-            elif event.key == pygame.K_3:
-                self.select_scenario("EXTENSOR CONTRACTION")
-                return True
-            elif event.key == pygame.K_4:
-                self.select_scenario("STRONG BOTH")
-                return True
-            elif event.key == pygame.K_5:
-                self.select_scenario("SUSTAINED CONTRACTION")
-                return True
-            elif event.key == pygame.K_6:
-                self.select_scenario("INTERMITTENT CONTRACTION")
-                return True
-            elif event.key == pygame.K_7:
-                self.select_scenario("DOUBLE CLENCH")
-                return True
-            elif event.key == pygame.K_8:
-                self.select_scenario("FATIGUE-LIKE SIMULATION")
-                return True
-            elif event.key == pygame.K_9:
-                self.select_scenario("MOTION ARTIFACT")
-                return True
-            elif event.key == pygame.K_m:
-                self.select_scenario("50 Hz MAINS INTERFERENCE")
-                return True
-            elif event.key == pygame.K_p:
-                self.select_scenario("POOR ELECTRODE CONTACT")
-                return True
-            elif event.key == pygame.K_0:
-                self.select_scenario("SIGNAL LOSS")
-                return True
-
+        if event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+            for r, key in self.scenario_cards:
+                if r.collidepoint(event.pos):
+                    self.select_scenario(key)
+                    return True
         return False
 
-    def draw(
-        self,
-        raw_buffer: np.ndarray,
-        filtered_buffer: np.ndarray,
-        rectified_buffer: np.ndarray,
-        envelope_buffer: np.ndarray,
-        features: Dict[str, ChannelFeatures],
-        spectral_metrics: Dict[str, Any],
-        telemetry: TelemetryState,
-        gesture_state: Optional[GestureState] = None,
-        dt: float = 1.0 / 60.0,
-    ) -> None:
-        """Master render tick executing 60 FPS drawing cycle with multi-layer depth."""
-        # Subtle multi-stop vertical background gradient
-        grad_bg = get_vertical_gradient(self.surface.get_width(), self.surface.get_height(), COLOR_BG, COLOR_BG_SEC)
-        self.surface.blit(grad_bg, (0, 0))
-
-        # Two low-alpha atmospheric fields create depth without a visible orb.
-        glow = get_radial_glow(self.surface.get_width(), self.surface.get_height(), (41, 168, 122), max_alpha=13)
-        self.surface.blit(glow, (0, 0))
-        warm_glow = get_radial_glow(self.surface.get_width() // 2, self.surface.get_height() // 2, (126, 54, 25), max_alpha=10)
-        self.surface.blit(warm_glow, (self.surface.get_width() // 2, self.surface.get_height() // 3))
-
-        # 1. Header Bar
-        self._draw_header(telemetry)
-
-        show_signals = self.active_nav_tab in ("OVERVIEW", "SIGNALS")
-        show_scenarios = self.active_nav_tab in ("OVERVIEW", "SCENARIOS")
-
-        # 2. Dual-channel oscilloscope (Raw or Filtered)
-        buffer_to_display = filtered_buffer if self.is_filtered_view else raw_buffer
-        if show_signals:
-            self._draw_oscilloscope(buffer_to_display)
-
-        # 3. Rectified & Linear Envelope Oscilloscope
-        if show_signals:
-            self._draw_rectified_envelope(rectified_buffer, envelope_buffer)
-
-        # 4. Welch Power Spectral Density (PSD)
-        if show_signals:
-            self._draw_psd(spectral_metrics, features)
-
-        # 5. Forearm Muscle Activity Anatomical Dual-View (Real 3D Ground Truth)
-        ch1_act = features["forearm_flexor"].activation if "forearm_flexor" in features else 0.0
-        ch2_act = features["forearm_extensor"].activation if "forearm_extensor" in features else 0.0
-        ch1_env = features["forearm_flexor"].envelope if "forearm_flexor" in features else 0.0
-        ch2_env = features["forearm_extensor"].envelope if "forearm_extensor" in features else 0.0
-        curr_gest = gesture_state.current_gesture if gesture_state else "REST"
-        conf = gesture_state.confidence if gesture_state else 0.0
-        last_ev = gesture_state.last_event.format_log_entry() if (gesture_state and gesture_state.last_event) else "None"
-
-        if show_scenarios:
-            self.muscle_vis.draw(
-                self.surface,
-                self.rect_muscle_panel,
-                ch1_act,
-                ch2_act,
-                self.font_panel_header,
-                self.font_small,
-                dt,
-                ch1_envelope=ch1_env,
-                ch2_envelope=ch2_env,
-                current_gesture=curr_gest,
-                gesture_confidence=conf,
-                last_event_str=last_ev,
-            )
-
-        # 6. Continuous Muscle Control (Large Visual Activation Meters)
-        if show_signals or show_scenarios:
-            self._draw_continuous_panel(features, telemetry)
-
-        # 7. Dedicated Gesture Classifier Panel (Discrete Control)
-        if show_signals or show_scenarios:
-            self._draw_gesture_panel(gesture_state, telemetry)
-
-        # 8. Scenario Control Bench
-        if show_scenarios:
-            self._draw_scenarios_bench()
-
-        # 9. Sliders Bench ("CONTINUOUS CONTROL & SIGNAL PARAMETERS")
-        if show_scenarios:
-            self._draw_sliders_bench()
-
-        # 10. Operational Transport Buttons Row
-        self._draw_transport_bar()
-
-        # 11. Persistent Regulatory Disclaimer Footer
-        self._draw_footer(telemetry)
-
-        # 12. Transient Notification Toast
-        if self.toast_timer > 0.0 and self.toast_message:
-            self.toast_timer -= dt
-            self._draw_toast()
-
-        # 13. Diagnostic Debug Overlay
-        if self.show_debug:
-            self._draw_debug_overlay(telemetry, features, spectral_metrics, gesture_state)
-
-        # 14. Exit Confirmation Modal
-        if self.exit_dialog_open:
-            self._draw_exit_dialog()
-
-        # 15. In-Dashboard User Guide / Help Modal Overlay
-        if self.help_overlay.is_open:
-            self.help_overlay.draw(
-                self.surface,
-                self.font_title,
-                self.font_panel_header,
-                self.font_body,
-                self.font_mono_small,
-            )
-
-    def _draw_header(self, telemetry: TelemetryState) -> None:
-        """Render futuristic header bar with atmospheric glow, telemetry pills, and help button."""
-        draw_card(
-            self.surface,
-            self.rect_header,
-            col_top=(14, 48, 38),
-            col_bot=(6, 26, 20),
-            col_border=COLOR_PANEL_BORDER,
-            border_radius=0,
-        )
-
-        # Title & System Subtitle
-        title_surf = self.font_title.render("EMG SIMULATION LABORATORY", True, COLOR_TEXT_PRIMARY)
-        self.surface.blit(title_surf, (16, 8))
-
-        sub_surf = self.font_subtitle.render("EMERALD RESEARCH STUDIO — 2-CHANNEL sEMG DIGITAL TWIN", True, COLOR_PRIMARY_ACCENT)
-        self.surface.blit(sub_surf, (16, 30))
-
-        # Telemetry Status Pills
-        px = 380
-        pill_y = 12
-        pill_h = 28
-
-        # 1. 2-Ch / 1000 Hz indicator
-        acq_w = 120
-        draw_status_pill(
-            self.surface,
-            pygame.Rect(px, pill_y, acq_w, pill_h),
-            "2-CH | 1000 Hz",
-            self.font_small,
-            text_color=COLOR_TEXT_PRIMARY,
-            bg_color=(8, 38, 30),
-            border_color=COLOR_PANEL_BORDER,
-            dot_color=COLOR_PRIMARY_ACCENT,
-        )
-        px += acq_w + 8
-
-        # 2. FPS Pill
-        fps_w = 80
-        draw_status_pill(
-            self.surface,
-            pygame.Rect(px, pill_y, fps_w, pill_h),
-            f"FPS: {telemetry.fps:.0f}",
-            self.font_small,
-            text_color=COLOR_PRIMARY_ACCENT,
-            bg_color=(8, 38, 30),
-            border_color=COLOR_PANEL_BORDER,
-        )
-        px += fps_w + 8
-
-        # 3. DSP Latency Pill
-        lat_w = 95
-        draw_status_pill(
-            self.surface,
-            pygame.Rect(px, pill_y, lat_w, pill_h),
-            f"DSP: {telemetry.dsp_latency_ms:.1f} ms",
-            self.font_small,
-            text_color=COLOR_TEXT_PRIMARY,
-            bg_color=(8, 38, 30),
-            border_color=COLOR_PANEL_BORDER,
-        )
-        px += lat_w + 8
-
-        # 4. Status Online/Offline Pill
-        stat_w = 85
-        is_online = telemetry.signal_valid
-        draw_status_pill(
-            self.surface,
-            pygame.Rect(px, pill_y, stat_w, pill_h),
-            "ONLINE" if is_online else "SIG-LOSS",
-            self.font_small,
-            text_color=COLOR_TEXT_PRIMARY,
-            bg_color=(8, 38, 30),
-            border_color=COLOR_PRIMARY_ACCENT if is_online else COLOR_ROSE,
-            dot_color=COLOR_EMERALD if is_online else COLOR_ROSE,
-        )
-        px += stat_w + 8
-
-        # Pills must never run under the navigation tabs (observed overlap at 1366 px).
-        pill_limit = min((r.x for r in self.nav_buttons.values()), default=self.surface.get_width()) - 8
-
-        # 5. Active Scenario Pill
-        scen_w = 140
-        if px + scen_w <= pill_limit:
-          draw_status_pill(
-            self.surface,
-            pygame.Rect(px, pill_y, scen_w, pill_h),
-            f"SCEN: {self.scenario_ctrl.active_scenario[:11]}",
-            self.font_small,
-            text_color=COLOR_SECONDARY_ACCENT,
-            bg_color=(8, 38, 30),
-            border_color=COLOR_PANEL_BORDER,
-          )
-        px += scen_w + 8
-
-        # 6. UDP Status Pill
-        udp_w = 115
-        is_udp = telemetry.udp_active
-        if px + udp_w <= pill_limit:
-          draw_status_pill(
-            self.surface,
-            pygame.Rect(px, pill_y, udp_w, pill_h),
-            "UDP: 5006 ON" if is_udp else "UDP: STANDBY",
-            self.font_small,
-            text_color=COLOR_EMERALD if is_udp else COLOR_TEXT_MUTED,
-            bg_color=(8, 38, 30),
-            border_color=COLOR_EMERALD if is_udp else COLOR_PANEL_BORDER,
-            dot_color=COLOR_EMERALD if is_udp else None,
-          )
-
-        # 7. Quiet navigation tabs: one active surface, no extra card chrome.
-        for tab, tab_rect in self.nav_buttons.items():
-            selected = tab == self.active_nav_tab
-            pygame.draw.rect(
-                self.surface,
-                (22, 34, 30) if selected else (12, 16, 16),
-                tab_rect,
-                border_radius=5,
-            )
-            if selected:
-                pygame.draw.rect(self.surface, COLOR_PRIMARY_ACCENT, tab_rect, width=1, border_radius=5)
-            label = self.font_small.render(tab, True, COLOR_TEXT_PRIMARY if selected else COLOR_TEXT_SECONDARY)
-            self.surface.blit(label, (tab_rect.centerx - label.get_width() // 2, tab_rect.centery - label.get_height() // 2))
-
-        # 8. Draw Header Help Button
-        self.btn_help.draw(self.surface, self.font_mono_small)
-
-    def _draw_oscilloscope(self, buffer_data: np.ndarray) -> None:
-        """Render dual-channel oscilloscope with glowing traces, grid, and voltage scales."""
-        draw_card(
-            self.surface,
-            self.rect_osc_panel,
-            col_top=(14, 45, 38),
-            col_bot=(8, 30, 24),
-            col_border=COLOR_PANEL_BORDER,
-            border_radius=6,
-        )
-
-        # Header with view mode indicator
-        view_label = "FILTERED VIEW (20-450 Hz)" if self.is_filtered_view else "RAW UNFILTERED VIEW"
-        title_surf = self.font_panel_header.render(f"DUAL-CHANNEL OSCILLOSCOPE — {view_label}", True, COLOR_TEXT_PRIMARY)
-        scale_surf = self.font_small.render(f"Range: ±{int(self.voltage_scale_uv)} µV | Time: 3.0s (3000 spls)", True, COLOR_TEXT_MUTED)
-        self.surface.blit(title_surf, (self.rect_osc_panel.x + 12, self.rect_osc_panel.y + 6))
-        self.surface.blit(scale_surf, (self.rect_osc_panel.right - scale_surf.get_width() - 14, self.rect_osc_panel.y + 8))
-
-        # Channel 1: Forearm Flexor
-        self._draw_single_oscilloscope_strip(
-            self.rect_ch1_strip,
-            buffer_data[0, -DISPLAY_SAMPLES:],
-            COLOR_CH1,
-            "CH1: FOREARM FLEXOR (ANTERIOR)",
-        )
-
-        # Channel 2: Forearm Extensor
-        self._draw_single_oscilloscope_strip(
-            self.rect_ch2_strip,
-            buffer_data[1, -DISPLAY_SAMPLES:],
-            COLOR_CH2,
-            "CH2: FOREARM EXTENSOR (POSTERIOR)",
-        )
-
-    def _draw_single_oscilloscope_strip(
-        self,
-        strip_rect: pygame.Rect,
-        signal_data: np.ndarray,
-        trace_color: Tuple[int, int, int],
-        label_text: str,
-    ) -> None:
-        """Render an individual isolated channel trace strip with fine grid and glowing waveform."""
-        channel_bg = (10, 16, 16) if trace_color == COLOR_CH1 else (16, 15, 12)
-        pygame.draw.rect(self.surface, channel_bg, strip_rect, border_radius=4)
-        pygame.draw.rect(self.surface, (34, 53, 47), strip_rect, width=1, border_radius=4)
-
-        # Zero baseline and grid divisions
-        mid_y = strip_rect.centery
-        pygame.draw.line(self.surface, (25, 75, 58), (strip_rect.x, mid_y), (strip_rect.right, mid_y), 1)
-
-        # Grid lines
-        for frac in [0.25, 0.75]:
-            gy = strip_rect.y + int(strip_rect.height * frac)
-            pygame.draw.line(self.surface, COLOR_GRID_SUBTLE, (strip_rect.x, gy), (strip_rect.right, gy), 1)
-
-        for gx_frac in [0.25, 0.5, 0.75]:
-            gx = strip_rect.x + int(strip_rect.width * gx_frac)
-            pygame.draw.line(self.surface, COLOR_GRID_SUBTLE, (gx, strip_rect.y), (gx, strip_rect.bottom), 1)
-
-        # Channel label and zero voltage reference
-        lbl = self.font_small.render(label_text, True, trace_color)
-        zero_ref = self.font_tiny.render("0 µV", True, COLOR_TEXT_MUTED)
-        self.surface.blit(lbl, (strip_rect.x + 8, strip_rect.y + 4))
-        self.surface.blit(zero_ref, (strip_rect.right - zero_ref.get_width() - 8, mid_y - 6))
-
-        # Downsample waveform to match pixel width
-        pts = []
-        n_samples = len(signal_data)
-        pw = strip_rect.width
-        step = max(1, n_samples // pw)
-
-        # Max voltage boundary for scaling
-        v_scale = max(10.0, self.voltage_scale_uv)
-
-        # Vectorised (same sample indices and integer truncation as the former per-pixel loop).
-        if pw > 0 and n_samples > 0:
-            px = np.arange(pw)
-            idx = np.minimum(n_samples - 1, px * step)
-            vals = np.asarray(signal_data, dtype=np.float64)[idx] / v_scale
-            py = mid_y - (vals * (strip_rect.height / 2.0 - 4)).astype(np.int64)
-            py = np.clip(py, strip_rect.y + 2, strip_rect.bottom - 2)
-            pts = np.column_stack((strip_rect.x + px, py)).tolist()
-
-        if len(pts) > 1:
-            pygame.draw.lines(self.surface, trace_color, False, pts, 1)
-
-    def _draw_rectified_envelope(
-        self,
-        rectified_buffer: np.ndarray,
-        envelope_buffer: np.ndarray,
-    ) -> None:
-        """Render Full-Wave Rectified + Linear Envelope oscilloscope."""
-        draw_card(
-            self.surface,
-            self.rect_rect_panel,
-            col_top=(14, 45, 38),
-            col_bot=(8, 30, 24),
-            col_border=COLOR_PANEL_BORDER,
-            border_radius=6,
-        )
-
-        title_surf = self.font_panel_header.render("SIGNAL CONDITIONING — FULL-WAVE RECTIFICATION & LINEAR ENVELOPE (6 Hz)", True, COLOR_TEXT_PRIMARY)
-        leg1 = self.font_small.render("— Flexor Env", True, COLOR_CH1_ENV)
-        leg2 = self.font_small.render("— Extensor Env", True, COLOR_CH2_ENV)
-        self.surface.blit(title_surf, (self.rect_rect_panel.x + 12, self.rect_rect_panel.y + 6))
-        self.surface.blit(leg2, (self.rect_rect_panel.right - leg2.get_width() - 14, self.rect_rect_panel.y + 8))
-        self.surface.blit(leg1, (self.rect_rect_panel.right - leg2.get_width() - leg1.get_width() - 24, self.rect_rect_panel.y + 8))
-
-        inner_rect = pygame.Rect(self.rect_rect_panel.x + 8, self.rect_rect_panel.y + 28, self.rect_rect_panel.width - 16, self.rect_rect_panel.height - 34)
-        pygame.draw.rect(self.surface, (6, 24, 18), inner_rect, border_radius=4)
-        pygame.draw.rect(self.surface, (20, 55, 42), inner_rect, width=1, border_radius=4)
-
-        base_y = inner_rect.bottom - 4
-
-        # Plot rectified background trace for Flexor
-        pw = inner_rect.width
-        n_samples = DISPLAY_SAMPLES
-        step = max(1, n_samples // pw)
-        flex_rect = rectified_buffer[0, -n_samples:]
-        ext_rect = rectified_buffer[1, -n_samples:]
-        flex_env = envelope_buffer[0, -n_samples:]
-        ext_env = envelope_buffer[1, -n_samples:]
-        observed = np.concatenate((flex_env, ext_env)) if len(flex_env) and len(ext_env) else np.array([0.0])
-        env_scale = float(np.max(np.abs(observed))) * 1.35
-        v_scale = max(10.0, min(float(self.voltage_scale_uv), max(28.0, env_scale)))
-
-        pts_flex_env = []
-        pts_ext_env = []
-
-        # Vectorised (identical indices/truncation to the former per-pixel loop).
-        if pw > 0 and len(flex_env) and len(ext_env):
-            px = np.arange(pw)
-            idx = np.minimum(min(n_samples, len(flex_env), len(ext_env)) - 1, px * step)
-            xs = inner_rect.x + px
-            gain = (inner_rect.height - 8) / v_scale
-            y_fl = base_y - (np.asarray(flex_env, dtype=np.float64)[idx] * gain).astype(np.int64)
-            y_ex = base_y - (np.asarray(ext_env, dtype=np.float64)[idx] * gain).astype(np.int64)
-            pts_flex_env = np.column_stack((xs, np.clip(y_fl, inner_rect.y + 2, base_y))).tolist()
-            pts_ext_env = np.column_stack((xs, np.clip(y_ex, inner_rect.y + 2, base_y))).tolist()
-
-        if len(pts_flex_env) > 1:
-            pygame.draw.lines(self.surface, COLOR_CH1_ENV, False, pts_flex_env, 2)
-        if len(pts_ext_env) > 1:
-            pygame.draw.lines(self.surface, COLOR_CH2_ENV, False, pts_ext_env, 2)
-
-    def _draw_psd(
-        self,
-        spectral_metrics: Dict[str, Any],
-        features: Dict[str, ChannelFeatures],
-    ) -> None:
-        """Render Welch Power Spectral Density spectrum with MDF and MNF markers."""
-        draw_card(
-            self.surface,
-            self.rect_psd_panel,
-            col_top=(14, 45, 38),
-            col_bot=(8, 30, 24),
-            col_border=COLOR_PANEL_BORDER,
-            border_radius=6,
-        )
-
-        title_surf = self.font_panel_header.render("FREQUENCY ANALYSIS — WELCH POWER SPECTRAL DENSITY (0 - 500 Hz)", True, COLOR_TEXT_PRIMARY)
-        self.surface.blit(title_surf, (self.rect_psd_panel.x + 12, self.rect_psd_panel.y + 6))
-
-        # MDF & MNF tags
-        mdf_fl = features["forearm_flexor"].mdf if "forearm_flexor" in features else 0.0
-        mnf_fl = features["forearm_flexor"].mnf if "forearm_flexor" in features else 0.0
-        mdf_ex = features["forearm_extensor"].mdf if "forearm_extensor" in features else 0.0
-        mnf_ex = features["forearm_extensor"].mnf if "forearm_extensor" in features else 0.0
-
-        tags_surf = self.font_small.render(f"CH1 MDF/MNF: {mdf_fl:.0f}/{mnf_fl:.0f} Hz   |   CH2 MDF/MNF: {mdf_ex:.0f}/{mnf_ex:.0f} Hz", True, COLOR_SECONDARY_ACCENT)
-        self.surface.blit(tags_surf, (self.rect_psd_panel.right - tags_surf.get_width() - 14, self.rect_psd_panel.y + 8))
-
-        inner_rect = pygame.Rect(self.rect_psd_panel.x + 8, self.rect_psd_panel.y + 28, self.rect_psd_panel.width - 16, self.rect_psd_panel.height - 34)
-        pygame.draw.rect(self.surface, (6, 24, 18), inner_rect, border_radius=4)
-        pygame.draw.rect(self.surface, (20, 55, 42), inner_rect, width=1, border_radius=4)
-
-        # Plot PSD curves if present
-        if "freqs" in spectral_metrics and "psd" in spectral_metrics:
-            freqs = spectral_metrics["freqs"]
-            psd = spectral_metrics["psd"]
-            psd1 = psd[0] if len(psd) > 0 else np.array([])
-            psd2 = psd[1] if len(psd) > 1 else np.array([])
-
-            if len(freqs) == 0 or len(psd1) == 0 or len(psd2) == 0:
-                return
-
-            # Max power for scaling
-            max_p = max(1e-6, max(np.max(psd1), np.max(psd2)))
-            pw = inner_rect.width
-            f_max = PSD_FMAX_HZ
-
-            pts1 = []
-            pts2 = []
-            for i, f in enumerate(freqs):
-                if f > f_max:
-                    break
-                px = inner_rect.x + int((f / f_max) * pw)
-                py1 = inner_rect.bottom - 4 - int((psd1[i] / max_p) * (inner_rect.height - 10))
-                py2 = inner_rect.bottom - 4 - int((psd2[i] / max_p) * (inner_rect.height - 10))
-                pts1.append((px, max(inner_rect.y + 2, py1)))
-                pts2.append((px, max(inner_rect.y + 2, py2)))
-
-            if len(pts1) > 1:
-                pygame.draw.lines(self.surface, COLOR_CH1, False, pts1, 2)
-            if len(pts2) > 1:
-                pygame.draw.lines(self.surface, COLOR_CH2, False, pts2, 2)
-
-    def _draw_continuous_panel(
-        self,
-        features: Dict[str, ChannelFeatures],
-        telemetry: TelemetryState,
-    ) -> None:
-        """Render Continuous Muscle Control section with large visual activation meters."""
-        draw_card(
-            self.surface,
-            self.rect_continuous_panel,
-            col_top=(14, 45, 38),
-            col_bot=(8, 30, 24),
-            col_border=COLOR_PANEL_BORDER,
-            border_radius=6,
-        )
-
-        title_surf = self.font_panel_header.render("CONTINUOUS MUSCLE CONTROL", True, COLOR_TEXT_PRIMARY)
-        sub_tag = self.font_tiny.render("Layer 1: Continuous Analog Signals", True, COLOR_PRIMARY_ACCENT)
-        self.surface.blit(title_surf, (self.rect_continuous_panel.x + 12, self.rect_continuous_panel.y + 6))
-        self.surface.blit(sub_tag, (self.rect_continuous_panel.right - sub_tag.get_width() - 12, self.rect_continuous_panel.y + 8))
-
-        # Flexor & Extensor Meters
-        f_act = telemetry.flexor_activation
-        e_act = telemetry.extensor_activation
-        f_rms = features["forearm_flexor"].rms if "forearm_flexor" in features else 0.0
-        e_rms = features["forearm_extensor"].rms if "forearm_extensor" in features else 0.0
-
-        bar_x = self.rect_continuous_panel.x + 100
-        bar_w = self.rect_continuous_panel.width - 180
-        bar_h = 16
-
-        # Row 1: Flexor (CH1)
-        y1 = self.rect_continuous_panel.y + 28
-        lbl_fl = self.font_small.render("CH1 FLEXOR", True, COLOR_CH1)
-        self.surface.blit(lbl_fl, (self.rect_continuous_panel.x + 12, y1))
-        # Meter track
-        pygame.draw.rect(self.surface, (6, 24, 18), (bar_x, y1, bar_w, bar_h), border_radius=4)
-        pygame.draw.rect(self.surface, (20, 55, 42), (bar_x, y1, bar_w, bar_h), width=1, border_radius=4)
-        fw = int(bar_w * max(0.0, min(1.0, f_act)))
-        if fw > 0:
-            pygame.draw.rect(self.surface, COLOR_PRIMARY_ACCENT, (bar_x, y1, fw, bar_h), border_radius=4)
-        val_fl = self.font_mono_small.render(f"{int(f_act*100)}% ({f_rms:.1f}µV)", True, COLOR_TEXT_PRIMARY)
-        self.surface.blit(val_fl, (bar_x + bar_w + 10, y1))
-
-        # Row 2: Extensor (CH2)
-        y2 = self.rect_continuous_panel.y + 54
-        lbl_ex = self.font_small.render("CH2 EXTENSOR", True, COLOR_CH2)
-        self.surface.blit(lbl_ex, (self.rect_continuous_panel.x + 12, y2))
-        pygame.draw.rect(self.surface, (6, 24, 18), (bar_x, y2, bar_w, bar_h), border_radius=4)
-        pygame.draw.rect(self.surface, (20, 55, 42), (bar_x, y2, bar_w, bar_h), width=1, border_radius=4)
-        ew = int(bar_w * max(0.0, min(1.0, e_act)))
-        if ew > 0:
-            pygame.draw.rect(self.surface, (218, 241, 165), (bar_x, y2, ew, bar_h), border_radius=4)
-        val_ex = self.font_mono_small.render(f"{int(e_act*100)}% ({e_rms:.1f}µV)", True, COLOR_TEXT_PRIMARY)
-        self.surface.blit(val_ex, (bar_x + bar_w + 10, y2))
-
-    def _draw_gesture_panel(
-        self,
-        gesture_state: Optional[GestureState],
-        telemetry: TelemetryState,
-    ) -> None:
-        """Render dedicated Gesture Classifier panel (Discrete Control Layer)."""
-        draw_card(
-            self.surface,
-            self.rect_gesture_panel,
-            col_top=(14, 45, 38),
-            col_bot=(8, 30, 24),
-            col_border=COLOR_PANEL_BORDER,
-            border_radius=6,
-        )
-
-        title_surf = self.font_panel_header.render("GESTURE CLASSIFIER — DISCRETE CONTROL", True, COLOR_TEXT_PRIMARY)
-        layer_tag = self.font_tiny.render("Layer 2: Rule-Based FSM", True, COLOR_PURPLE)
-        self.surface.blit(title_surf, (self.rect_gesture_panel.x + 12, self.rect_gesture_panel.y + 6))
-        self.surface.blit(layer_tag, (self.rect_gesture_panel.right - layer_tag.get_width() - 12, self.rect_gesture_panel.y + 8))
-
-        curr_gesture = gesture_state.current_gesture if gesture_state else GestureClass.REST.value
-        curr_state = gesture_state.current_state if gesture_state else ClassifierState.IDLE.value
-        conf_pct = int((gesture_state.confidence if gesture_state else 0.0) * 100)
-        dur_ms = int(gesture_state.duration_ms if gesture_state else 0.0)
-        last_event_name = gesture_state.last_event.gesture if (gesture_state and gesture_state.last_event) else "NONE"
-
-        # Badge colors based on gesture class
-        if curr_gesture == GestureClass.HAND_CLENCH.value:
-            badge_color = COLOR_EMERALD
-        elif curr_gesture == GestureClass.DOUBLE_CLENCH.value:
-            badge_color = COLOR_PURPLE
-        elif curr_gesture == GestureClass.FLEXOR_ACTIVATION.value:
-            badge_color = COLOR_CH1
-        elif curr_gesture == GestureClass.EXTENSOR_ACTIVATION.value:
-            badge_color = COLOR_CH2
-        elif curr_gesture == GestureClass.UNKNOWN.value:
-            badge_color = COLOR_ROSE
-        else:
-            badge_color = COLOR_TEXT_SECONDARY
-
-        # Row 1: CURRENT GESTURE & CONFIDENCE
-        rx = self.rect_gesture_panel.x + 12
-        ry = self.rect_gesture_panel.y + 26
-
-        lbl_cg = self.font_small.render("CURRENT GESTURE:", True, COLOR_TEXT_MUTED)
-        self.surface.blit(lbl_cg, (rx, ry))
-
-        val_cg = self.font_mono_small.render(f" {curr_gesture} ", True, COLOR_TEXT_PRIMARY)
-        cg_w = val_cg.get_width() + 10
-        cg_rect = pygame.Rect(rx + 115, ry - 2, cg_w, 20)
-        pygame.draw.rect(self.surface, (14, 48, 38), cg_rect, border_radius=4)
-        pygame.draw.rect(self.surface, badge_color, cg_rect, width=1, border_radius=4)
-        self.surface.blit(val_cg, (rx + 120, ry))
-
-        # Confidence & State tags on right
-        txt_state = self.font_tiny.render(f"STATE: {curr_state}", True, COLOR_TEXT_MUTED)
-        txt_conf = self.font_mono_small.render(f"CONF: {conf_pct}%", True, COLOR_EMERALD if conf_pct >= 70 else COLOR_AMBER)
-        self.surface.blit(txt_conf, (self.rect_gesture_panel.right - txt_conf.get_width() - 14, ry))
-        self.surface.blit(txt_state, (self.rect_gesture_panel.right - txt_state.get_width() - 14, ry + 18))
-
-        # Row 2: Duration & Last Event
-        ry2 = ry + 22
-        lbl_dur = self.font_tiny.render(f"DURATION: {dur_ms} ms   |   LAST EVENT: {last_event_name}", True, COLOR_TEXT_SECONDARY)
-        self.surface.blit(lbl_dur, (rx, ry2))
-
-        # Row 3: Event History Table
-        ry_hist = ry2 + 18
-        hist_title = self.font_tiny.render("EVENT HISTORY (MOST RECENT FIRST):", True, COLOR_TEXT_MUTED)
-        self.surface.blit(hist_title, (rx, ry_hist))
-
-        hist_box = pygame.Rect(rx, ry_hist + 14, self.rect_gesture_panel.width - 24, self.rect_gesture_panel.bottom - ry_hist - 20)
-        pygame.draw.rect(self.surface, (6, 24, 18), hist_box, border_radius=4)
-        pygame.draw.rect(self.surface, COLOR_PANEL_BORDER, hist_box, width=1, border_radius=4)
-
-        recent_evs = gesture_state.recent_events if gesture_state else []
-        if recent_evs:
-            max_lines = max(1, hist_box.height // 14)
-            for idx, ev in enumerate(recent_evs[:max_lines]):
-                ev_str = ev.format_log_entry()
-                col = COLOR_EMERALD if "CLENCH" in ev.gesture else (COLOR_CH1 if "FLEXOR" in ev.gesture else (COLOR_CH2 if "EXTENSOR" in ev.gesture else COLOR_TEXT_SECONDARY))
-                line_surf = self.font_tiny.render(f"• {ev_str} (conf: {int(ev.confidence*100)}%)", True, col)
-                self.surface.blit(line_surf, (hist_box.x + 6, hist_box.y + 3 + idx * 14))
-        else:
-            empty_surf = self.font_tiny.render("No gesture events recorded yet — perform a muscle contraction.", True, COLOR_TEXT_MUTED)
-            self.surface.blit(empty_surf, (hist_box.x + 8, hist_box.y + 8))
-
-    def _draw_scenarios_bench(self) -> None:
-        """Render 13-scenario interactive bench (12 Presets + CUSTOM Button)."""
-        draw_card(
-            self.surface,
-            self.rect_scenarios_panel,
-            col_top=(14, 45, 38),
-            col_bot=(8, 30, 24),
-            col_border=COLOR_PANEL_BORDER,
-            border_radius=6,
-        )
-
-        title_surf = self.font_panel_header.render("SIMULATION SCENARIOS", True, COLOR_TEXT_PRIMARY)
-        self.surface.blit(title_surf, (self.rect_scenarios_panel.x + 12, self.rect_scenarios_panel.y + 6))
-
-        for btn in self.scenario_buttons:
-            btn.draw(self.surface, self.font_small)
-
-    def _draw_sliders_bench(self) -> None:
-        """Render continuous interactive parameter sliders bench."""
-        is_custom = (self.scenario_ctrl.active_scenario == "CUSTOM")
-        draw_card(
-            self.surface,
-            self.rect_sliders_panel,
-            col_top=(16, 50, 42) if is_custom else (14, 45, 38),
-            col_bot=(8, 32, 26),
-            col_border=COLOR_PRIMARY_ACCENT if is_custom else COLOR_PANEL_BORDER,
-            border_radius=6,
-            glow_color=COLOR_PRIMARY_ACCENT if is_custom else None,
-        )
-
-        title_surf = self.font_panel_header.render("CONTINUOUS CONTROL & SIGNAL PARAMETERS", True, COLOR_TEXT_PRIMARY)
-        self.surface.blit(title_surf, (self.rect_sliders_panel.x + 12, self.rect_sliders_panel.y + 6))
-
-        if is_custom:
-            tag = self.font_tiny.render("CUSTOM ACTIVE — MANUAL SLIDERS", True, COLOR_PRIMARY_ACCENT)
-            self.surface.blit(tag, (self.rect_sliders_panel.right - tag.get_width() - 12, self.rect_sliders_panel.y + 8))
-
+    def _buttons(self) -> List[Button]:
+        out = self.nav_buttons + [self.btn_pause, self.btn_reset, self.btn_udp, self.btn_debug, self.btn_help]
+        if self.active_view != "SCENARIOS":
+            out += [self.btn_raw, self.btn_filt]
+        return out
+
+    # ------------------------------------------------------------------ layout
+    def _layout(self, w: int, h: int) -> None:
+        ui = self.ui
+        m, g = ui.px(12), ui.px(10)
+        self.m, self.gap = m, g
+        self.row1_h = max(ui.px(32), ui.line_h("brand") + ui.line_h("tiny")) + ui.px(14)
+        self.rect_header = pygame.Rect(0, 0, w, self.row1_h + ui.px(28) + ui.px(12))
+        self.rect_footer = pygame.Rect(0, h - 32, w, 32)
+        c = pygame.Rect(m, self.rect_header.bottom + g, w - 2 * m, self.rect_footer.y - self.rect_header.bottom - 2 * g)
+        self.rect_content = c
+        bh = ui.px(32)
+        y1 = (self.row1_h - bh) // 2
+        x = ui.px(16) + max(ui.width("EMG Simulation Laboratory", "brand"), ui.width("Synthetic 2-channel surface EMG · 1000 Hz", "tiny")) + ui.px(24)
+        for b in self.nav_buttons:
+            b.rect = pygame.Rect(x, y1, ui.px(118), bh)
+            x += ui.px(122)
+        xr = w - ui.px(14)
+        for b, bw in zip([self.btn_help, self.btn_debug, self.btn_udp, self.btn_reset, self.btn_pause],
+                         [70, 84, 132, 76, 86]):
+            xr -= ui.px(bw)
+            b.rect = pygame.Rect(xr, y1, ui.px(bw), bh)
+            xr -= ui.px(6)
         for s in self.sliders:
-            s.draw(self.surface, self.font_small, self.font_mono_small)
+            s.set_rect(pygame.Rect(0, 0, 0, 0), 0)
+        if self.active_view == "OVERVIEW":
+            left, right = K.split_h(c, [0.58, 0.42], g)
+            self.rect_osc_panel, self.rect_env_panel = K.split_v(left, [0.55, 0.45], g)
+            self.rect_act_panel, self.rect_gesture_panel = K.split_v(right, [0.56, 0.44], g)
+        elif self.active_view == "SIGNALS":
+            left, right = K.split_h(c, [0.6, 0.4], g)
+            self.rect_osc_panel, self.rect_env_panel = K.split_v(left, [0.55, 0.45], g)
+            self.rect_psd_panel, self.rect_feat_panel = K.split_v(right, [0.55, 0.45], g)
+        else:
+            self.rect_scen_panel, right = K.split_h(c, [0.56, 0.44], g)
+            self.rect_custom_panel, self.rect_live_panel = K.split_v(right, [0.66, 0.34], g)
+            self.rect_osc_panel = self.rect_scen_panel  # (kept for API consumers)
+            self._layout_sliders()
+        dw, dh = ui.px(420), ui.px(170)
+        self.rect_exit_dialog = pygame.Rect((w - dw) // 2, (h - dh) // 2, dw, dh)
+        self.btn_exit_cancel.rect = pygame.Rect(self.rect_exit_dialog.x + ui.px(24), self.rect_exit_dialog.bottom - ui.px(52), ui.px(170), ui.px(34))
+        self.btn_exit_confirm.rect = pygame.Rect(self.rect_exit_dialog.right - ui.px(194), self.rect_exit_dialog.bottom - ui.px(52), ui.px(170), ui.px(34))
 
-    def _draw_transport_bar(self) -> None:
-        """Render transport buttons: Pause, Reset, Mode, Debug, UDP."""
-        self.btn_pause.draw(self.surface, self.font_mono_small)
-        self.btn_reset.draw(self.surface, self.font_mono_small)
-        self.btn_filter_mode.draw(self.surface, self.font_mono_small)
-        self.btn_debug.draw(self.surface, self.font_mono_small)
-        self.btn_udp.draw(self.surface, self.font_mono_small)
+    def _custom_rows(self) -> List[pygame.Rect]:
+        ui = self.ui
+        r = self.rect_custom_panel
+        c = pygame.Rect(r.x + ui.px(14), r.y + ui.px(10) + ui.line_h("section") + ui.px(8), r.w - ui.px(28),
+                        r.h - ui.px(24) - ui.line_h("section") - ui.px(8))
+        return K.split_v(c, [1, 1], ui.px(10))
 
-    def _draw_footer(self, telemetry: TelemetryState) -> None:
-        """Render persistent bottom regulatory disclaimer and shortcut legend."""
-        pygame.draw.rect(self.surface, (5, 22, 17), self.rect_footer)
-        pygame.draw.line(self.surface, COLOR_PANEL_BORDER, (0, self.rect_footer.y), (self.rect_footer.right, self.rect_footer.y), 1)
+    def _layout_sliders(self) -> None:
+        ui = self.ui
+        rows = self._custom_rows()
+        groups = [(rows[0], [self.slider_ch1_act, self.slider_ch2_act, self.slider_scale]),
+                  (rows[1], [self.slider_noise, self.slider_mains, self.slider_artifact])]
+        for row, sl in groups:
+            cells = K.split_h(row, [1, 1, 1], ui.px(26))
+            ty = row.y + max(ui.line_h("section") + ui.line_h("small") + ui.px(22), row.h // 2 - ui.px(4))
+            for s, cell in zip(sl, cells):
+                s.set_rect(pygame.Rect(cell.x + ui.px(4), ty, cell.w - ui.px(8), ui.px(16)), grab=ui.px(14))
 
-        disc_surf = self.font_small.render(DISCLAIMER_TEXT, True, (244, 150, 150))
-        self.surface.blit(disc_surf, (14, self.rect_footer.y + 8))
+    # ------------------------------------------------------------------ drawing
+    def draw(self, raw_buffer: np.ndarray, filtered_buffer: np.ndarray, rectified_buffer: np.ndarray,
+             envelope_buffer: np.ndarray, features: Dict, spectral_metrics: Dict, telemetry: TelemetryState,
+             gesture_state=None, dt: float = 1 / 60) -> None:
+        s = self.surface
+        if gesture_state is None:   # original signature allowed omitting it
+            gesture_state = GestureState()
+        if (self.rect_header.w, self.rect_footer.bottom) != s.get_size():
+            self.resize(s.get_size())
+        if self._anatomy is None:
+            self._anatomy = _Anatomy()
+        s.fill(K.BG)
+        rt = self._runtime(telemetry)
+        quality = emg_quality(raw_buffer, filtered_buffer, telemetry.signal_valid)
+        self._draw_header(rt, quality, gesture_state)
+        if self.active_view == "OVERVIEW":
+            self._draw_osc(self.rect_osc_panel, raw_buffer, filtered_buffer, features)
+            self._draw_envelope(self.rect_env_panel, rectified_buffer, envelope_buffer)
+            self._draw_activation(self.rect_act_panel, features, telemetry, gesture_state)
+            self._draw_gesture(self.rect_gesture_panel, gesture_state, rt)
+        elif self.active_view == "SIGNALS":
+            self._draw_osc(self.rect_osc_panel, raw_buffer, filtered_buffer, features)
+            self._draw_envelope(self.rect_env_panel, rectified_buffer, envelope_buffer)
+            self._draw_psd(self.rect_psd_panel, spectral_metrics, features)
+            self._draw_features(self.rect_feat_panel, features)
+        else:
+            self._draw_scenarios(self.rect_scen_panel)
+            self._draw_custom(self.rect_custom_panel)
+            self._draw_live(self.rect_live_panel, features, gesture_state, quality)
+        self._draw_footer(rt, telemetry)
+        if self.show_debug:
+            self._draw_debug(raw_buffer, features, spectral_metrics, rt, gesture_state)
+        self.toast.draw(self.ui, s, dt, THEME.accent, self.rect_footer.y)
+        if self.show_help:
+            self._draw_help()
+        if self.exit_dialog_open:
+            self._draw_exit()
 
-        shortcuts_text = "[SPACE] Pause | [R] Reset | [D] Debug | [U] UDP | [C] Custom | [H/?] Help | [1-9,M,P,0] Scenarios"
-        sc_surf = self.font_tiny.render(shortcuts_text, True, COLOR_TEXT_MUTED)
-        self.surface.blit(sc_surf, (self.rect_footer.right - sc_surf.get_width() - 14, self.rect_footer.y + 10))
+    def _runtime(self, t: TelemetryState) -> Dict:
+        rt = {"udp_active": t.udp_active, "send_rate": t.udp_packet_rate, "packets_sent": t.udp_packets_sent,
+              "send_errors": t.udp_send_errors, "last_error": t.udp_last_error, "fps": t.fps,
+              "dsp_ms": t.dsp_latency_ms, "samples": t.samples_generated_total, "pipeline_hz": 0.0, "uptime": ""}
+        rt.update(self.runtime)
+        rt["sender_state"] = ("ERROR" if rt.get("error_recent") else "SENDING") if rt["udp_active"] else ("ERROR" if rt["last_error"] else "OFF")
+        self.btn_udp.active = bool(rt["udp_active"])
+        self.btn_udp.text = "Stop sending" if rt["udp_active"] else "Start sending"
+        return rt
 
-    def _draw_toast(self) -> None:
-        """Render transient notification message."""
-        toast_surf = self.font_mono.render(self.toast_message, True, COLOR_TEXT_PRIMARY)
-        tw = toast_surf.get_width() + 24
-        th = 32
-        tx = (self.surface.get_width() - tw) // 2
-        ty = 68
-        t_rect = pygame.Rect(tx, ty, tw, th)
-        draw_card(self.surface, t_rect, (16, 68, 52), (8, 40, 30), COLOR_PRIMARY_ACCENT, border_radius=6, glow_color=COLOR_PRIMARY_ACCENT)
-        self.surface.blit(toast_surf, (tx + 12, ty + 6))
-
-    def _draw_debug_overlay(
-        self,
-        telemetry: TelemetryState,
-        features: Dict[str, ChannelFeatures],
-        spectral_metrics: Dict[str, Any],
-        gesture_state: Optional[GestureState] = None,
-    ) -> None:
-        """Render translucent engineering debug overlay (Default = OFF)."""
-        dw = 440
-        dh = 300
-        dx = 20
-        dy = 70
-        d_rect = pygame.Rect(dx, dy, dw, dh)
-
-        draw_card(self.surface, d_rect, (6, 24, 18), (4, 18, 14), COLOR_PURPLE, border_radius=6, glow_color=COLOR_PURPLE)
-
-        title = self.font_mono.render("ENGINEERING DIAGNOSTIC OVERLAY", True, COLOR_PURPLE)
-        self.surface.blit(title, (dx + 12, dy + 10))
-
-        curr_gest = gesture_state.current_gesture if gesture_state else "NONE"
-        curr_st = gesture_state.current_state if gesture_state else "NONE"
-        last_ev = gesture_state.last_event.gesture if (gesture_state and gesture_state.last_event) else "NONE"
-
-        debug_lines = [
-            f"Sampling Rate:      {SAMPLE_RATE_HZ} Hz  (Period: 1.0 ms)",
-            f"Buffer Allocation:  {self.source.get_buffer().shape} (2ch x 5000 spls)",
-            f"Render FPS:         {telemetry.fps:.1f} / 60.0 target",
-            f"DSP Cycle Latency:  {telemetry.dsp_latency_ms:.2f} ms",
-            f"Active Scenario:    {self.scenario_ctrl.active_scenario}",
-            f"Signal Valid Flag:  {self.source.signal_valid}",
-            f"Continuous Flexor:  {telemetry.flexor_activation:.3f} (0.0 to 1.0)",
-            f"Continuous Extensor:{telemetry.extensor_activation:.3f} (0.0 to 1.0)",
-            f"Classifier Gesture: {curr_gest} (Conf: {int((gesture_state.confidence if gesture_state else 0)*100)}%)",
-            f"Classifier State:   {curr_st} (Duration: {int(gesture_state.duration_ms if gesture_state else 0)} ms)",
-            f"Last Confirmed Ev:  {last_ev}",
-            f"UDP Socket State:   {'ACTIVE' if telemetry.udp_active else 'STANDBY'} (Port 5006)",
-            f"UDP Broadcast Rate: {telemetry.udp_packet_rate:.1f} pkt/s | Sent: {telemetry.udp_packets_sent}",
-            f"Flexor MDF / MNF:   {features['forearm_flexor'].mdf:.1f} Hz / {features['forearm_flexor'].mnf:.1f} Hz",
+    # -- header / footer -----------------------------------------------------------
+    def _draw_header(self, rt: Dict, quality: Tuple[str, str], gs) -> None:
+        ui, s = self.ui, self.surface
+        hr = self.rect_header
+        pygame.draw.rect(s, (12, 15, 14), hr)
+        pygame.draw.line(s, K.EDGE_SOFT, (0, hr.bottom - 1), (hr.w, hr.bottom - 1))
+        by = (self.row1_h - ui.line_h("brand") - ui.line_h("tiny")) // 2
+        pygame.draw.rect(s, THEME.accent, (ui.px(16), by + ui.px(3), ui.px(4), ui.line_h("brand") + ui.line_h("tiny") - ui.px(6)), border_radius=2)
+        ui.text(s, "EMG Simulation Laboratory", (ui.px(26), by), "brand", K.TEXT)
+        ui.text(s, "Synthetic 2-channel surface EMG · 1000 Hz", (ui.px(26), by + ui.line_h("brand")), "tiny", K.MUTED)
+        for b in self.nav_buttons:
+            b.active = b.text == self.active_view
+            b.draw(ui, s, THEME.accent)
+        for b in (self.btn_pause, self.btn_reset, self.btn_udp, self.btn_debug, self.btn_help):
+            b.draw(ui, s, THEME.accent)
+        cur = getattr(gs, "current_gesture", "REST")
+        chips = [
+            ("SERVICE", "RUNNING", "RUNNING"),
+            ("UDP SENDER", f"{rt['sender_state']} · {rt['send_rate']:.1f} packets/s" if rt["udp_active"] else rt["sender_state"], rt["sender_state"]),
+            ("SIGNAL QUALITY", quality[0], quality[0]),
+            ("SCENARIO", self.scenario_ctrl.active_scenario, "NEUTRAL"),
+            ("CURRENT GESTURE", cur, "NEUTRAL"),
+            ("SIMULATION", "PAUSED" if self.is_paused else "RUNNING", "PAUSED" if self.is_paused else "RUNNING"),
         ]
+        x = ui.px(16)
+        for lbl, val, st in chips:
+            wn = K.chip_width(ui, lbl, val)
+            if x + wn > hr.w - ui.px(16):
+                break
+            K.chip(ui, s, x, self.row1_h, lbl, val, st, ui.px(28))
+            x += wn + ui.px(8)
 
-        for idx, line in enumerate(debug_lines):
-            line_surf = self.font_mono_small.render(line, True, COLOR_TEXT_PRIMARY)
-            self.surface.blit(line_surf, (dx + 12, dy + 32 + idx * 18))
+    def _draw_footer(self, rt: Dict, t: TelemetryState) -> None:
+        ui, s = self.ui, self.surface
+        fr = self.rect_footer
+        pygame.draw.rect(s, (12, 15, 14), fr)
+        pygame.draw.line(s, K.EDGE_SOFT, (0, fr.y), (fr.w, fr.y))
+        items = [f"{rt['fps']:.0f} FPS", f"DSP execution {rt['dsp_ms']:.1f} ms",
+                 f"Feature update {rt['pipeline_hz']:.1f} Hz" if rt["pipeline_hz"] else "Feature update 30 Hz",
+                 f"Sample rate {SAMPLE_RATE_HZ} Hz", f"Samples {rt['samples']:,}", f"Packets sent {rt['packets_sent']:,}",
+                 f"Send errors {rt['send_errors']}", f"Destination {UDP_HOST}:{UDP_PORT}", rt.get("uptime", "")]
+        hint = "1–9 · 0 · M · P · C scenario · Space pause · R reset · U UDP · F raw/filtered · Tab view · D debug · H help"
+        hw = ui.width(hint, "tiny")
+        x = ui.px(14)
+        for it in items:
+            if not it:
+                continue
+            iw = ui.width(it, "tiny")
+            if x + iw > fr.w - hw - ui.px(30):
+                break
+            ui.text(s, it, (x, fr.centery), "tiny", K.TEXT_2, anchor="midleft")
+            x += iw + ui.px(18)
+        ui.text(s, hint, (fr.right - ui.px(14), fr.centery), "tiny", K.MUTED, anchor="midright", max_w=max(0, fr.w - x - ui.px(20)))
 
-    def _draw_exit_dialog(self) -> None:
-        """Render exit confirmation modal."""
-        dw = 380
-        dh = 140
-        dx = (self.surface.get_width() - dw) // 2
-        dy = (self.surface.get_height() - dh) // 2
-        m_rect = pygame.Rect(dx, dy, dw, dh)
+    def _plate(self, x: int, y: int, text: str, role: str, color, right: bool = False) -> None:
+        ui, s = self.ui, self.surface
+        img = ui.render(text, role, color)
+        r = pygame.Rect(0, 0, img.get_width() + ui.px(10), img.get_height() + ui.px(2))
+        if right:
+            r.topright = (x, y)
+        else:
+            r.topleft = (x, y)
+        pygame.draw.rect(s, (10, 12, 12), r, border_radius=ui.px(4))
+        s.blit(img, (r.x + ui.px(5), r.y + ui.px(1)))
 
-        dim_surf = pygame.Surface(self.surface.get_size(), pygame.SRCALPHA)
-        dim_surf.fill((0, 0, 0, 180))
-        self.surface.blit(dim_surf, (0, 0))
+    # -- signals ------------------------------------------------------------------------
+    def _draw_osc(self, rect: pygame.Rect, raw: np.ndarray, filtered: np.ndarray, features: Dict) -> None:
+        ui, s = self.ui, self.surface
+        c = K.panel(ui, s, rect, "Dual-channel oscilloscope", accent=THEME.accent)
+        bw = ui.px(84)
+        self.btn_filt.rect = pygame.Rect(c.right - bw, rect.y + ui.px(7), bw, ui.px(24))
+        self.btn_raw.rect = pygame.Rect(c.right - 2 * bw - ui.px(6), rect.y + ui.px(7), bw, ui.px(24))
+        self.btn_raw.draw(ui, s, THEME.accent)
+        self.btn_filt.draw(ui, s, THEME.accent)
+        data = filtered if self.is_filtered_view else raw
+        sc = self.voltage_scale_uv
+        strips = K.split_v(pygame.Rect(c.x, c.y, c.w, c.h - ui.line_h("tiny") * 2 - ui.px(6)), [1, 1], ui.px(6))
+        for i, ((key, name, pos, col), sr) in enumerate(zip(CHANNELS, strips)):
+            area = K.plot_area(ui, sr, left=50, bottom=2)
+            K.axes(ui, s, area, (-WINDOW_SEC, 0), (-sc, sc), [-2, -1], [-sc / 2, 0, sc / 2], show_x=False, y_fmt="{:+.0f}")
+            ys = np.asarray(data[i, -DISPLAY_SAMPLES:])
+            K.trace(s, area, ys, (-sc, sc), col, 1)
+            self._plate(area.x + ui.px(4), area.y + ui.px(3), f"{name} · {pos}", "small", col)
+            rms = features.get(key).rms if key in features else 0.0
+            self._plate(area.right - ui.px(4), area.y + ui.px(3), f"RMS {rms:.1f} µV", "small", K.TEXT_2, right=True)
+        area = K.plot_area(ui, strips[-1], left=50, bottom=2)
+        for xv in (-3, -2, -1, 0):
+            x = area.x + int((xv + WINDOW_SEC) / WINDOW_SEC * area.w)
+            ui.text(s, f"{xv:g}", (x, area.bottom + ui.px(3)), "tiny", K.MUTED, anchor="midtop")
+        mode = "filtered 20–450 Hz" if self.is_filtered_view else "raw"
+        ui.text(s, f"Time (s)  ·  amplitude µV, ±{sc:.0f} µV range  ·  {mode}", (area.centerx, c.bottom), "tiny", K.TEXT_2, anchor="midbottom", max_w=c.w)
 
-        draw_card(self.surface, m_rect, (14, 45, 38), (8, 28, 22), COLOR_AMBER, border_radius=8, glow_color=COLOR_AMBER)
+    def _draw_envelope(self, rect: pygame.Rect, rect_buf: np.ndarray, env_buf: np.ndarray) -> None:
+        ui, s = self.ui, self.surface
+        c = K.panel(ui, s, rect, "Rectified signal & linear envelope", right="envelope = 6 Hz low-pass of rectified", accent=THEME.accent)
+        n = DISPLAY_SAMPLES
+        rb, eb = np.asarray(rect_buf)[:, -n:], np.asarray(env_buf)[:, -n:]
+        top = max(30.0, float(np.max(eb)) * 1.4 if eb.size else 30.0)
+        yt = K.nice_ticks(0, top, 3)
+        top = max(top, yt[-1])
+        area = K.plot_area(ui, c, left=50, x_label=True)
+        K.axes(ui, s, area, (-WINDOW_SEC, 0), (0, top), [-3, -2, -1, 0], yt, x_label="Time (s)", y_label="µV", y_fmt="{:.0f}")
+        for i, (_, name, _, col) in enumerate(CHANNELS):
+            K.trace(s, area, rb[i], (0, top), K.lerp_color(K.BG, col, 0.16), 1)
+        for i, (_, name, _, col) in enumerate(CHANNELS):
+            K.trace(s, area, eb[i], (0, top), col, 2)
+        y = area.y + ui.px(4)
+        for _, name, _, col in CHANNELS:
+            self._plate(area.right - ui.px(4), y, name + " envelope", "small", col, right=True)
+            y += ui.line_h("small") + ui.px(6)
+        self._plate(area.right - ui.px(4), y, "faint: full-wave rectified", "tiny", K.MUTED, right=True)
 
-        t1 = self.font_panel_header.render("CONFIRM TERMINATION", True, COLOR_AMBER)
-        t2 = self.font_body.render("Exit EMG Simulation Laboratory?", True, COLOR_TEXT_PRIMARY)
-        t3 = self.font_mono_small.render("Press [Y] to Exit   |   Press [N] / [ESC] to Cancel", True, COLOR_TEXT_SECONDARY)
+    def _draw_psd(self, rect: pygame.Rect, spec: Dict, features: Dict) -> None:
+        ui, s = self.ui, self.surface
+        c = K.panel(ui, s, rect, "Power spectrum (Welch) & MDF / MNF", accent=THEME.accent)
+        freqs, psd = spec.get("freqs"), spec.get("psd")
+        if freqs is None or psd is None or len(freqs) < 2:
+            return
+        psd = np.asarray(psd)
+        top = float(np.max(psd)) * 1.15 + 1e-9
+        yt = K.nice_ticks(0, top, 3)
+        top = max(top, yt[-1])
+        area = K.plot_area(ui, c, left=56, x_label=True)
+        K.axes(ui, s, area, (0, 500), (0, top), [0, 100, 200, 300, 400, 500], yt, x_label="Frequency (Hz)",
+               y_label="PSD µV²/Hz", y_fmt="{:.0f}" if top >= 10 else "{:.2f}")
+        for i, (key, name, _, col) in enumerate(CHANNELS):
+            K.trace(s, area, psd[i], (0, top), col, 2, xs=freqs, x_range=(0, 500))
+            f = features.get(key)
+            if f is None:
+                continue
+            for val, dash in ((f.mdf, 4), (f.mnf, 9)):
+                x = area.x + int(min(500, max(0, val)) / 500 * area.w)
+                for yy in range(area.y, area.bottom, dash * 2):
+                    pygame.draw.line(s, col, (x, yy), (x, min(area.bottom, yy + dash)), 1)
+        y = area.y + ui.px(4)
+        for key, name, _, col in CHANNELS:
+            f = features.get(key)
+            if f is not None:
+                self._plate(area.right - ui.px(4), y, f"{name}: MDF {f.mdf:.0f} Hz · MNF {f.mnf:.0f} Hz", "small", col, right=True)
+            y += ui.line_h("small") + ui.px(6)
 
-        self.surface.blit(t1, (dx + (dw - t1.get_width()) // 2, dy + 20))
-        self.surface.blit(t2, (dx + (dw - t2.get_width()) // 2, dy + 52))
-        self.surface.blit(t3, (dx + (dw - t3.get_width()) // 2, dy + 88))
+    def _draw_features(self, rect: pygame.Rect, features: Dict) -> None:
+        ui, s = self.ui, self.surface
+        c = K.panel(ui, s, rect, "Per-channel features (150 ms window)", accent=THEME.accent)
+        rows = [("Activation", lambda f: f"{f.activation * 100:.0f} %"), ("RMS", lambda f: f"{f.rms:.1f} µV"),
+                ("MAV", lambda f: f"{f.mav:.1f} µV"), ("Envelope", lambda f: f"{f.envelope:.1f} µV"),
+                ("MDF (median frequency)", lambda f: f"{f.mdf:.0f} Hz"), ("MNF (mean frequency)", lambda f: f"{f.mnf:.0f} Hz")]
+        cw = [0.46, 0.27, 0.27]
+        xs = [c.x, c.x + int(c.w * cw[0]), c.x + int(c.w * (cw[0] + cw[1]))]
+        ui.text(s, "Feature", (xs[0], c.y), "tiny", K.MUTED)
+        for j, (_, name, _, col) in enumerate(CHANNELS):
+            ui.text(s, name, (xs[j + 1] + int(c.w * 0.27) - ui.px(6), c.y), "small", col, anchor="topright")
+        lh = ui.line_h("small") + ui.px(7)
+        y = c.y + ui.line_h("small") + ui.px(6)
+        for label, fn in rows:
+            if y + lh > c.bottom:
+                break
+            pygame.draw.rect(s, K.SURFACE_2, (c.x, y - ui.px(3), c.w, lh - ui.px(2)), border_radius=ui.px(4))
+            ui.text(s, label, (xs[0] + ui.px(6), y), "small", K.TEXT_2, max_w=int(c.w * cw[0]))
+            for j, (key, *_rest) in enumerate(CHANNELS):
+                f = features.get(key)
+                ui.text(s, fn(f) if f is not None else "-", (xs[j + 1] + int(c.w * 0.27) - ui.px(6), y), "small", K.TEXT, anchor="topright")
+            y += lh
+
+    # -- continuous activation ------------------------------------------------------------
+    def _draw_activation(self, rect: pygame.Rect, features: Dict, t: TelemetryState, gs) -> None:
+        ui, s = self.ui, self.surface
+        c = K.panel(ui, s, rect, "Continuous muscle activation", right="simulated, illustrative", accent=THEME.accent)
+        flex = features["forearm_flexor"].activation if "forearm_flexor" in features else 0.0
+        ext = features["forearm_extensor"].activation if "forearm_extensor" in features else 0.0
+        valid = t.signal_valid
+        img_h = int(min(c.h * 0.38, (c.w / 2 - ui.px(10)) / 3.0))
+        cols = K.split_h(pygame.Rect(c.x, c.y, c.w, img_h + ui.line_h("small") + ui.px(4)), [1, 1], ui.px(12))
+        for (view, act, (key, name, pos, col)), cell in zip((("anterior", flex, CHANNELS[0]), ("posterior", ext, CHANNELS[1])), cols):
+            pygame.draw.rect(s, K.SURFACE_2, (cell.x, cell.y, cell.w, img_h), border_radius=ui.px(6))
+            sc = self._anatomy.scaled(view, img_h - ui.px(8)) if self._anatomy else None
+            if sc:
+                base, tint = sc
+                bx = cell.x + (cell.w - base.get_width()) // 2
+                s.blit(base, (bx, cell.y + ui.px(4)))
+                if valid:
+                    tint.set_alpha(int(25 + 230 * max(0.0, min(1.0, act))))
+                    s.blit(tint, (bx, cell.y + ui.px(4)))
+            if not valid:
+                ui.text(s, "NO VALID SIGNAL", (cell.centerx, cell.y + img_h // 2), "small", K.BAD, anchor="center")
+            ui.text(s, f"{name.split()[1]} · {pos}", (cell.x, cell.y + img_h + ui.px(3)), "tiny", K.TEXT_2, max_w=cell.w)
+        y = cols[0].bottom + ui.px(10) + ui.line_h("body_b")
+        mh = ui.px(14)
+        for (key, name, _, col), act in zip(CHANNELS, (flex, ext)):
+            K.meter(ui, s, pygame.Rect(c.x, y, c.w, mh), act if valid else 0.0, col, f"{name} activation", f"{act * 100:.0f} %" if valid else "—")
+            y += mh + ui.line_h("body_b") + ui.px(10)
+        diff = (ext - flex) if valid else 0.0
+        ui.text(s, "Differential (extensor − flexor)", (c.x, y - ui.px(4)), "small", K.TEXT_2, anchor="bottomleft")
+        ui.text(s, f"{diff:+.2f}", (c.right, y - ui.px(2)), "body_b", K.TEXT, anchor="bottomright")
+        K.center_gauge(ui, s, pygame.Rect(c.x, y, c.w, mh), diff, FLEX_C, EXT_C, "− flexor (move −)", "extensor (move +) +", dead_zone=0.10)
+        note = "Unity's continuous control uses this signed difference after calibration and a neutral zone. Illustrative simulated activation — not measured muscle force."
+        K.draw_wrapped(ui, s, note, pygame.Rect(c.x, y + mh + ui.line_h("tiny") + ui.px(8), c.w, c.bottom - (y + mh + ui.line_h("tiny") + ui.px(8))), "tiny", K.MUTED, max_lines=2)
+
+    # -- discrete gesture recognition -------------------------------------------------------
+    def _draw_gesture(self, rect: pygame.Rect, gs, rt: Dict) -> None:
+        ui, s = self.ui, self.surface
+        prof = K.unity_settings().get("interactionProfile", "Immediate")
+        c = K.panel(ui, s, rect, "Discrete gesture recognition", right=f"studio gesture profile {prof}", accent=THEME.accent)
+        cur = getattr(gs, "current_gesture", "REST")
+        conf = getattr(gs, "confidence", 0.0)
+        dur = getattr(gs, "duration_ms", 0.0)
+        left, right = K.split_h(c, [0.5, 0.5], ui.px(16))
+        ui.text(s, "Recognised gesture (current)", (left.x, left.y), "tiny", K.MUTED)
+        ui.text(s, cur, (left.x, left.y + ui.line_h("tiny")), "metric", THEME.accent if cur != "REST" else K.TEXT, max_w=left.w)
+        y = left.y + ui.line_h("tiny") + ui.line_h("metric") + ui.px(6)
+        K.meter(ui, s, pygame.Rect(left.x, y + ui.line_h("small"), left.w, ui.px(8)), conf, THEME.accent, "Confidence", f"{conf * 100:.0f} %")
+        y += ui.line_h("small") + ui.px(16)
+        ui.text(s, f"Duration {dur:,.0f} ms · state {getattr(gs, 'current_state', '')}", (left.x, y), "small", K.TEXT_2, max_w=left.w)
+        y += ui.line_h("small") + ui.px(6)
+        menu_cmd, cont = unity_mapping(cur, dur, prof)
+        ui.text(s, "Unity command (studio mapping)", (left.x, y), "tiny", K.MUTED)
+        ui.text(s, f"menus: {menu_cmd}", (left.x, y + ui.line_h("tiny")), "small", K.TEXT, max_w=left.w)
+        ui.text(s, f"transform/camera: {cont}", (left.x, y + ui.line_h("tiny") + ui.line_h("small")), "small", K.TEXT_2, max_w=left.w)
+        ui.text(s, "Mapping only - execution is shown in the studio.", (left.x, left.bottom), "tiny", K.MUTED, anchor="bottomleft", max_w=left.w)
+        ui.text(s, "Confirmed events (newest first)", (right.x, right.y), "tiny", K.MUTED)
+        ry = right.y + ui.line_h("tiny") + ui.px(4)
+        events = list(reversed(getattr(gs, "recent_events", [])))
+        if not events:
+            ui.text(s, "No events yet", (right.x, ry), "small", K.MUTED)
+        for ev in events[:8]:
+            if ry + ui.line_h("small") > right.bottom:
+                break
+            ts = ev.format_log_entry().split("|")[0].strip() if hasattr(ev, "format_log_entry") else ""
+            ui.text(s, f"{ev.gesture}", (right.x, ry), "small", K.TEXT, max_w=int(right.w * 0.62))
+            ui.text(s, f"{ev.confidence * 100:.0f} % · {ev.duration_ms:.0f} ms", (right.right, ry), "small", K.TEXT_2, anchor="topright")
+            ry += ui.line_h("small") + ui.px(3)
+
+    # -- scenarios view --------------------------------------------------------------------
+    def _draw_scenarios(self, rect: pygame.Rect) -> None:
+        ui, s = self.ui, self.surface
+        c = K.panel(ui, s, rect, "Scenarios (synthetic stimuli) → expected classifier output", accent=THEME.accent)
+        cards = K.grid(c, 3, 5, ui.px(8), ui.px(8))
+        self.scenario_cards = []
+        cur = self.scenario_ctrl.active_scenario
+        for info, r in zip(SCENARIOS, cards):
+            active = info.key == cur
+            pygame.draw.rect(s, K.lerp_color(K.SURFACE_2, THEME.accent, 0.16) if active else K.SURFACE_2, r, border_radius=ui.px(6))
+            if active:
+                pygame.draw.rect(s, THEME.accent, r, 1, border_radius=ui.px(6))
+            hk = ui.text(s, HOTKEYS.get(info.key, ""), (r.x + ui.px(10), r.y + ui.px(6)), "body_b", THEME.accent if active else K.MUTED)
+            tx = max(r.x + ui.px(28), hk.right + ui.px(8))
+            ui.text(s, SCEN_TITLE.get(info.key, info.key), (tx, r.y + ui.px(6)), "small", K.TEXT, max_w=r.right - tx - ui.px(6))
+            yy = r.y + ui.px(8) + ui.line_h("small")
+            ui.text(s, "→ " + EXPECTED.get(info.key, ""), (r.x + ui.px(10), yy), "tiny", K.GOOD if active else K.TEXT_2, max_w=r.w - ui.px(16))
+            K.draw_wrapped(ui, s, STIMULUS.get(info.key, info.description), pygame.Rect(r.x + ui.px(10), yy + ui.line_h("tiny") + ui.px(2), r.w - ui.px(16),
+                                                               r.bottom - yy - ui.line_h("tiny") - ui.px(6)), "tiny", K.MUTED, max_lines=2)
+            self.scenario_cards.append((r, info.key))
+
+    def _draw_custom(self, rect: pygame.Rect) -> None:
+        ui, s = self.ui, self.surface
+        is_custom = self.scenario_ctrl.active_scenario == "CUSTOM"
+        c = K.panel(ui, s, rect, "Custom controls (6)", right="CUSTOM active" if is_custom else "activation controls switch to CUSTOM",
+                    accent=THEME.accent, right_color=K.GOOD if is_custom else K.MUTED)
+        self._layout_sliders()
+        for row, title in zip(self._custom_rows(), ("MUSCLE ACTIVATION & DISPLAY", "SIGNAL ENVIRONMENT")):
+            pygame.draw.rect(s, K.SURFACE_2, row, border_radius=ui.px(6))
+            ui.text(s, title, (row.x + ui.px(10), row.y + ui.px(8)), "section", K.TEXT_2)
+        for sl in self.sliders:
+            sl.draw(ui, s, THEME.accent)
+
+    def _draw_live(self, rect: pygame.Rect, features: Dict, gs, quality: Tuple[str, str]) -> None:
+        ui, s = self.ui, self.surface
+        c = K.panel(ui, s, rect, "Live result", right=f"quality {quality[0]}", accent=THEME.accent,
+                    right_color=K.STATE_COLORS.get(quality[0], K.MUTED))
+        flex = features["forearm_flexor"].activation if "forearm_flexor" in features else 0.0
+        ext = features["forearm_extensor"].activation if "forearm_extensor" in features else 0.0
+        l, m, r = K.split_h(c, [1, 1, 1.1], ui.px(16))
+        y = l.y + ui.line_h("small") + ui.px(2)
+        K.meter(ui, s, pygame.Rect(l.x, y, l.w, ui.px(12)), flex, FLEX_C, "CH1 Flexor", f"{flex * 100:.0f} %")
+        K.meter(ui, s, pygame.Rect(m.x, y, m.w, ui.px(12)), ext, EXT_C, "CH2 Extensor", f"{ext * 100:.0f} %")
+        ui.text(s, "Current gesture", (r.x, r.y), "tiny", K.MUTED)
+        ui.text(s, getattr(gs, "current_gesture", "REST"), (r.x, r.y + ui.line_h("tiny")), "body_b", THEME.accent, max_w=r.w)
+        ui.text(s, f"confidence {getattr(gs, 'confidence', 0) * 100:.0f} %", (r.x, r.y + ui.line_h("tiny") + ui.line_h("body_b")), "small", K.TEXT_2)
+        K.draw_wrapped(ui, s, quality[1], pygame.Rect(c.x, y + ui.px(30), c.w, c.bottom - y - ui.px(30)), "tiny", K.MUTED, max_lines=2)
+
+    # -- overlays -----------------------------------------------------------------------
+    def _draw_debug(self, raw, features, spec, rt, gs) -> None:
+        ui, s = self.ui, self.surface
+        r = pygame.Rect(s.get_width() - ui.px(390) - self.m, self.rect_header.bottom + ui.px(8), ui.px(390), ui.px(210))
+        pygame.draw.rect(s, (10, 13, 12), r, border_radius=ui.px(8))
+        pygame.draw.rect(s, THEME.accent, r, 1, border_radius=ui.px(8))
+        lines = ["DEBUG", f"raw buffer {np.shape(raw)} · display {DISPLAY_SAMPLES} samples",
+                 f"PSD bins {len(spec.get('freqs', []))} · DSP execution {rt['dsp_ms']:.2f} ms",
+                 f"classifier state {getattr(gs, 'current_state', '')} · gesture {getattr(gs, 'current_gesture', '')}",
+                 f"activations {[round(features[k].activation, 3) for k, *_ in CHANNELS if k in features]}",
+                 f"sender {rt['sender_state']} · {rt['send_rate']:.2f} packets/s · errors {rt['send_errors']}"]
+        y = r.y + ui.px(10)
+        for ln in lines:
+            ui.text(s, ln, (r.x + ui.px(12), y), "mono", THEME.accent if ln == "DEBUG" else K.TEXT_2, max_w=r.w - ui.px(24))
+            y += ui.line_h("mono") + ui.px(2)
+
+    def _draw_help(self) -> None:
+        ui, s = self.ui, self.surface
+        c = K.modal_frame(ui, s, 0.64, 0.76, "Help & terminology", THEME.accent)
+        left, right = K.split_h(c, [1, 1], ui.px(24))
+        secs = [
+            (left, [("Navigation", "Tab or header tabs: Overview, Signals, Scenarios. Scenario keys 1–9, 0 (signal loss), M (mains), P (poor contact), C (custom). Space pause, R reset, U start/stop UDP sender, F raw/filtered, D debug, H help, Esc exit."),
+                    ("Three different things", "A scenario is a synthetic stimulus (e.g. RELAXED). The classifier reports a gesture state (e.g. REST, HAND_CLENCH). The Unity studio executes a command (e.g. CONFIRM) according to its gesture profile."),
+                    ("Units", "Amplitude µV · activation % (0–100) · PSD µV²/Hz · MDF/MNF Hz · DSP execution ms · feature update Hz · UDP packets/s · rendering FPS.")]),
+            (right, [("Unity mapping", "Immediate profile: FLEXOR pulse PREVIOUS, EXTENSOR pulse NEXT, HAND_CLENCH CONFIRM, FLEXOR held ≥ 1 s BACK, DOUBLE_CLENCH ignored. Classic profile: DOUBLE_CLENCH BACK, HAND_CLENCH confirms after the double-clench window. Transform/camera: extensor +, flexor −, REST stops."),
+                     ("Status vocabulary", "UDP sender OFF / SENDING / ERROR describes this program only. Unity reports reception (CONNECTED / STALE / DISCONNECTED / INVALID). Signal quality VALID / DEGRADED / INVALID is a display-side check."),
+                     ("Disclaimer", "Simulated illustrative activation, not measured muscle force. Not a medical device.")]),
+        ]
+        for col, items in secs:
+            y = col.y
+            for t, body in items:
+                ui.text(s, t, (col.x, y), "body_b", THEME.accent)
+                y = K.draw_wrapped(ui, s, body, pygame.Rect(col.x, y + ui.line_h("body_b"), col.w, col.bottom - y), "small", K.TEXT_2) + ui.px(12)
+        ui.text(s, "Click or press H to close", (c.right, c.bottom), "tiny", K.MUTED, anchor="bottomright")
+
+    def _draw_exit(self) -> None:
+        ui, s = self.ui, self.surface
+        shade = pygame.Surface(s.get_size(), pygame.SRCALPHA)
+        shade.fill((0, 0, 0, 170))
+        s.blit(shade, (0, 0))
+        c = K.panel(ui, s, self.rect_exit_dialog, "Exit EMG simulator?", accent=THEME.accent)
+        ui.text(s, "The UDP sender stops and the pipeline shuts down.", (c.x, c.y), "small", K.TEXT_2, max_w=c.w)
+        ui.text(s, "Y = exit · N / Esc = cancel", (c.x, c.y + ui.line_h("small") + ui.px(4)), "tiny", K.MUTED)
+        self.btn_exit_cancel.draw(ui, s, THEME.accent)
+        self.btn_exit_confirm.draw(ui, s, THEME.accent)

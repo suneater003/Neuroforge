@@ -320,6 +320,8 @@ def _run_dashboard(args) -> None:
     windowed_size = (SCREEN_WIDTH, SCREEN_HEIGHT)
     last_paused = False
     last_toast_ts = None
+    err_seen = [0, -1e9]
+    t_start = time.perf_counter()
     print(f"Dashboard: {current_width}x{current_height} (Resizable), render cap {args.render_fps} FPS; "
           f"pipeline pid {proc.pid}")
 
@@ -414,8 +416,14 @@ def _run_dashboard(args) -> None:
                 telemetry.gesture_last_event_name = gesture_state.last_event.gesture if gesture_state.last_event else "NONE"
                 telemetry.recent_events_log = [ev.format_log_entry() for ev in gesture_state.recent_events]
 
-                dashboard.btn_udp.active = udp_state["active"]
-                dashboard.btn_udp.text = "STOP UDP" if udp_state["active"] else "START UDP"
+                if st["udp_send_errors"] > err_seen[0]:
+                    err_seen[0], err_seen[1] = st["udp_send_errors"], time.perf_counter()
+                elapsed = int(time.perf_counter() - t_start)
+                dashboard.runtime = {
+                    "pipeline_hz": st.get("tick_rate_hz", 0.0),
+                    "error_recent": time.perf_counter() - err_seen[1] < 3.0,
+                    "uptime": f"Session {elapsed // 3600:02d}:{elapsed % 3600 // 60:02d}:{elapsed % 60:02d}",
+                }
 
                 dashboard.draw(
                     raw_buffer=snap["raw"], filtered_buffer=snap["filtered"],

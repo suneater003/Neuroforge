@@ -64,6 +64,8 @@ def test_custom_parameter_independence():
     dashboard = Dashboard(screen, scenario_ctrl)
     dashboard.in_startup = False
     dashboard.startup_timer = 0.0
+    # Redesigned dashboard: the custom controls live on the Scenarios view.
+    dashboard._on_nav_tab_click("SCENARIOS")
     dsp = SignalProcessingPipeline()
 
     print("=" * 70)

@@ -150,6 +150,7 @@ def run_service(udp_on: bool, mode: str, conn=None, log_path: str = "", acq_enab
             payload["scenario"] = scenario_ctrl.current_scenario
             payload["stats"] = {
                 "samples_generated": worker.samples_generated, "ticks": worker.ticks,
+                "tick_rate_hz": worker.tick_rate_hz,
                 "udp_active": udp_sender.is_active(),
                 "udp_packet_rate": udp_sender.current_packet_rate,
                 "udp_packets_sent": udp_sender.packets_sent,
@@ -290,6 +291,8 @@ def _run_dashboard(args) -> None:
           f"pipeline pid {proc.pid}")
 
     running = True
+    err_seen = [0, -1e9]
+    t_start = time.perf_counter()
     try:
         while running:
             dt_ms = clock.tick(max(10, args.render_fps))
@@ -358,6 +361,17 @@ def _run_dashboard(args) -> None:
                     st["udp_last_error"],
                 )
                 telemetry = tracker.get_summary_strings()
+                if st["udp_send_errors"] > err_seen[0]:
+                    err_seen[0], err_seen[1] = st["udp_send_errors"], time.perf_counter()
+                elapsed = int(time.perf_counter() - t_start)
+                dashboard.runtime = {
+                    "udp_active": st["udp_active"], "send_rate": st["udp_packet_rate"],
+                    "packets_sent": st["udp_packets_sent"], "send_errors": st["udp_send_errors"],
+                    "last_error": st["udp_last_error"], "error_recent": time.perf_counter() - err_seen[1] < 3.0,
+                    "pipeline_hz": st.get("tick_rate_hz", 0.0), "fps": clock.get_fps(),
+                    "samples": st["samples_generated"],
+                    "uptime": f"Session {elapsed // 3600:02d}:{elapsed % 3600 // 60:02d}:{elapsed % 60:02d}",
+                }
                 dashboard.draw(snap["raw"], snap["filtered"], metrics, telemetry, dt)
                 pygame.display.flip()
             except Exception as loop_err:
