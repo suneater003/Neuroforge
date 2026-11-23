@@ -20,7 +20,14 @@ The studio creates three primitives: **Cube**, **Sphere** and **Cylinder**. The 
 | Triangular prism (roof) | Cube rotated 45° about Z, with its lower half hidden inside the walls (§3, step 2) |
 | Disc / porthole | Cylinder with scale Y ≈ 0.03, rotated 90° about X |
 
-**Not available yet:** cone, pyramids, pentagonal/hexagonal/pentagrammic prisms, torus, and the Platonic solids (tetrahedron, octahedron, dodecahedron, icosahedron). The rocket's nose uses an ellipsoid instead of a cone.
+**Update: shape library added.** The studio now creates all 18 shapes on the sheet directly:
+- `Create` → Cuboid;
+- `Create → Round shapes / Prisms / Pyramids & cone / Platonic solids` for the rest.
+
+See `docs/SHAPE_LIBRARY_REPORT.md` in the Unity project. The builds below still work as written, and you can swap in the real shapes:
+- a **Triangular Prism** turned on its side for the hut roof;
+- a **Cone** (default Ø 1 × 1 tall) for the rocket nose;
+- a **Hemisphere** for the bushes.
 
 **Size reference:**
 
