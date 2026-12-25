@@ -82,7 +82,7 @@ The core data source derives from the `EEGSource` abstract base class (`eeg_gene
 Clone the repository and install the minimal dependencies:
 
 ```bash
-cd d:/programs/major/eeg_simulator
+cd eeg_simulator
 pip install -r requirements.txt
 ```
 
