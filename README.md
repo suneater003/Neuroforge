@@ -291,4 +291,6 @@ python test_udp.py             # close Unity first: both use port 5005
 - **Brain model:** Allen Human Brain Model (3DPX-020960), NIH 3D Print Exchange, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - **Arm model:** Upper Limb Human Anatomy 3D Model by Jan Kooloos, Eungyeol Lee and others, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Images made from it use the same licence.
 
+Claude (Anthropic) assisted with development and documentation.
+
 Full notices: [asset credits](assets/anatomy/metadata/ASSET_CREDITS.md). Papers behind the design: [research references](docs/RESEARCH_REFERENCES.md).
