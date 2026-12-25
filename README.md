@@ -186,8 +186,8 @@ In the default **FORM** profile, alpha changes the object's shape, and beta cont
 You need **Python 3.11**. This runs the two signal laboratories, which work without Unity:
 
 ```bash
-git clone https://github.com/suneater003/major.git
-cd major
+git clone https://github.com/suneater003/neuroforge.git
+cd neuroforge
 pip install -r eeg_simulator/requirements.txt
 python run_simulator.py        # EEG laboratory
 python run_emg_simulator.py    # EMG laboratory, in a second terminal
