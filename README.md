@@ -294,3 +294,9 @@ python test_udp.py             # close Unity first: both use port 5005
 Claude (Anthropic) assisted with development and documentation.
 
 Full notices: [asset credits](assets/anatomy/metadata/ASSET_CREDITS.md). Papers behind the design: [research references](docs/RESEARCH_REFERENCES.md).
+
+## Licence
+
+The code and documentation are free to use, study, change and build on under the [Apache License 2.0](LICENSE). Research use and contributions are welcome.
+
+The brain and arm models, and images made from them, keep their own Creative Commons licences. See [NOTICE](NOTICE).

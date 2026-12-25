@@ -1,0 +1,14 @@
+NeuroForge
+Copyright 2026 suneater003
+
+The original code and documentation in this repository are licensed under the
+Apache License, Version 2.0. See the LICENSE file.
+
+The anatomical models, and images made from them, are third-party work and are
+not covered by the Apache License:
+
+- Allen Human Brain Model (3DPX-020960), NIH 3D Print Exchange: CC BY 4.0
+- Upper Limb Human Anatomy 3D Model by Jan Kooloos, Eungyeol Lee and others:
+  CC BY-SA 4.0. Images and models adapted from it use the same licence.
+
+Full credits: assets/anatomy/metadata/ASSET_CREDITS.md
