@@ -5,7 +5,7 @@ A simulation-first, hybrid EEG–EMG framework for hands-free procedural 3D crea
 ## 1. Architecture
 
 ```
- EEG service (Python, D:\programs\major\eeg_simulator)      EMG service (Python, …\emg_simulator)
+ EEG service (Python, eeg_simulator/)      EMG service (Python, emg_simulator/)
  ┌───────────────────────────────────────────┐              ┌──────────────────────────────────────────┐
  │ pipeline process (own interpreter/GIL)     │              │ pipeline process                          │
  │  256 Hz synthetic 4-ch EEG ─► DSP @30 Hz  │              │ 1 kHz synthetic 2-ch sEMG ─► DSP @30 Hz   │

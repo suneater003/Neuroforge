@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Service logs
+logs/
+
+# Secrets and editor files
+.env
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

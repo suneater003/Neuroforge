@@ -35,7 +35,7 @@ More screenshots, all taken from the real standalone build with live signals:
 
 1. **Install:** Python 3.11 with `numpy`, `scipy` and `pygame` (see `eeg_simulator/requirements.txt` and `emg_simulator/requirements.txt`), and Unity 6000.6.9f1.
 2. **Open the project:** open `D:\Unity\Projects\My project (1)` in Unity Hub, then open `Assets/Scenes/MainStudio.unity`.
-3. **Check the Python paths:** the default Python executable is `python` and the default project root is `D:\programs\major`. If either is different on your computer, edit `settings.json` in the studio data folder (see §15).
+3. **Check the Python paths:** the default Python executable is `python` and the current studio build expects the project at `D:\programs\major`. If either is different on your computer, edit `settings.json` in the studio data folder (see §15).
 
 ---
 
